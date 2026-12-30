@@ -92,7 +92,7 @@
   }
   store('sessionStorage', token);
   const controls = document.createElement('div');
-  controls.style.cssText = 'display:grid;gap:8px;margin-top:24px';
+  controls.style.cssText = 'display:grid;gap:8px;margin-top:6px';
   if (stored('localStorage') !== token) {
     const save = button('この端末に鍵を保存', () => {
       if (!confirm('自分専用の端末でのみ保存してください。このブラウザでは次回から自動で教材を開きます。')) return;
@@ -104,6 +104,11 @@
   controls.append(button('鍵を削除して例題へ', () => {
     if (confirm('この端末の鍵を削除します。履歴とメモは残ります。次回は専用リンクが必要です。')) forget();
   }));
-  document.querySelector('aside').append(controls);
+  const settings = document.createElement('details');
+  settings.className = 'key-settings';
+  const label = document.createElement('summary');
+  label.textContent = 'この端末の鍵を管理';
+  settings.append(label, controls);
+  document.querySelector('aside').append(settings);
   loadApp();
 })();
