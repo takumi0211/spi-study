@@ -12,6 +12,20 @@ function save(){
 }
 let index=Math.max(0,qs.findIndex(q=>q.id===(location.hash.slice(1)||db.last)));
 let round=null,advanceAfter=0;
+// A practice set is local to this reader. Persist IDs so reordering the course is safe.
+const byId=new Map(qs.map((item,n)=>[item.id,n]));
+if(db.practice?.ids?.includes(qs[index].id)&&db.last===qs[index].id&&db.practice.ids.every(id=>byId.has(id))){
+ round=db.practice.ids.map(id=>byId.get(id));
+ round.revisit=db.practice.revisit;
+ round.done=new Set(db.practice.done.map(id=>byId.get(id)));
+}
+function saveRound(){
+ if(round){
+  round.done??=new Set();
+  db.practice={revisit:round.revisit,ids:round.map(n=>qs[n].id),done:[...round.done].map(n=>qs[n].id)};
+ }else delete db.practice;
+ save();
+}
 let q,selected,graded,seconds,paused,filter=0;
 const state=item=>db[item.id]??={};
 const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -26,6 +40,9 @@ if(!demo){
  only.onclick=()=>{only.setAttribute('aria-pressed',String(only.classList.toggle('active')));list()};
  subjectFilter.after(only);
 }
+const skip=el('button','後で');
+skip.id='skip';skip.hidden=true;skip.setAttribute('aria-label','この問題を後回しにする');
+$('#again').before(skip);
 const unitKey=i=>i.subject+' / '+i.title;
 const opened=new Set([unitKey(qs[index])]);
 const matched=new Set();
@@ -84,7 +101,7 @@ function list(){
    if(!demo){
     box.append(group);
     const practice=el('button','この単元を解く（'+rows.length+'問）','start');
-    practice.onclick=()=>{round=rows.map(i=>qs.indexOf(i));show(round[0],true);drawer(false)};
+    practice.onclick=()=>{round=rows.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};
     group.append(practice);
    }
    for(const item of rows){
@@ -100,7 +117,7 @@ function list(){
    }
   }
  }
- if(!demo&&items.length){const run=el('button','この範囲を解く（'+items.length+'問）','start');run.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0],true);drawer(false)};box.prepend(run)}
+ if(!demo&&items.length){const run=el('button','この範囲を解く（'+items.length+'問）','start');run.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};box.prepend(run)}
  if(!items.length)box.append(el('p',filter===2?'間違えた問題と★を付けた問題がここに並びます。':'該当する問題はありません。'));
 }
 function clock(){
@@ -160,12 +177,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()}
 function show(n,retry=false){
  remember();
  index=n;advanceAfter=0;
- if(round)(round.seen??=new Set()).add(n);
- q=qs[n];opened.add(unitKey(q));matched.add(unitKey(q));db.last=q.id;save();
+ if(retry)round?.done?.delete(n);
+ q=qs[n];opened.add(unitKey(q));matched.add(unitKey(q));db.last=q.id;
  history.replaceState(null,'','#'+q.id);
  const st=state(q);
  if(retry)delete st.draft;
- graded=!retry&&!st.draft&&st.correct!=null;
+ saveRound();
+ graded=!retry&&!st.draft&&st.correct!=null&&(!round||round.done.has(n));
  selected=graded?st.choice:st.draft?.choice??null;
  paused=graded;seconds=graded?st.seconds:st.draft?.seconds??0;
  $('#num').textContent=round?(round.indexOf(n)+1)+' / '+round.length:'問 '+(n+1)+' / '+qs.length;
@@ -215,6 +233,7 @@ function paint(){
  $('#go').disabled=selected==null;
  $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):'採点する';
  $('#again').hidden=!graded;
+ $('#skip').hidden=graded||(!round&&adjacent(1)==null);
  $('#timer').disabled=graded;
  const f=$('.feedback');
  f.setAttribute('aria-live','polite');
@@ -235,16 +254,33 @@ $('#go').onclick=e=>{
   delete state(q).draft;
   Object.assign(state(q),{choice:selected,correct:selected===q.answer,seconds});
   advanceAfter=performance.now()+480;
-  graded=paused=true;save();paint();list();
+  round?.done.add(index);
+  graded=paused=true;saveRound();paint();list();
   $('.feedback').scrollIntoView({block:'nearest'});return;
  }
+ advance();
+};
+$('#skip').onclick=()=>{if(!graded)advance()};
+function advance(){
  const next=adjacent(1);
- if(next!=null)return show(next,!!round&&!round.seen?.has(next));
- const summary=round?'今回の正解 '+round.filter(n=>result(qs[n])).length+' / '+round.length+' 問':$('#score').textContent;
+ if(next!=null){
+  if(round&&round.revisit){
+   const later=round.slice(round.indexOf(index)+1).find(n=>!round.done.has(n));
+   if(later!=null)return show(later);
+  }else return show(next);
+ }
+ const pending=round?.filter(n=>!round.done.has(n))||[];
+ const summary=round?'今回の正解 '+[...round.done].filter(n=>result(qs[n])).length+' / '+round.length+' 問　未回答 '+pending.length+' 問':$('#score').textContent;
  const s=modal(demo?'自作例題の結果':'演習結果',summary);
+ if(pending.length){
+  const resume=el('button','後回しの問題に戻る（'+pending.length+'問）');
+  resume.onclick=()=>{$('dialog').close();round.revisit=true;show(pending[0])};
+  s.append(resume);
+ }
  for(const [label,test] of [['未回答を解く',i=>result(i)==null],['復習する',i=>result(i)===false||state(i).flag],['最初から解き直す',()=>true]]){
-  const batch=(round||qs.map((_,i)=>i)).filter(i=>test(qs[i]));if(!batch.length)continue;
-  const b=el('button',label);b.onclick=()=>{$('dialog').close();round=batch;show(round[0],true)};s.append(b);
+  if(round&&label==='未回答を解く')continue;
+  const batch=(round||qs.map((_,i)=>i)).filter(i=>(!round||label!=='復習する'||round.done.has(i))&&test(qs[i]));if(!batch.length)continue;
+  const b=el('button',label);b.onclick=()=>{$('dialog').close();round=batch;show(round[0],label==='最初から解き直す')};s.append(b);
  }
 };
 $('#again').onclick=()=>show(index,true);
