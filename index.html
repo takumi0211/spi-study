@@ -5,13 +5,14 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="examples.js"></script>
 <!-- Local course data can set window.course before app.js -->
-<script defer src="app.js"></script></head>
+<script defer src="reader.js"></script>
+<script defer src="unlock.js"></script></head>
 <body>
 <header><button id="menu" aria-label="目次を開く">☰</button><b>SPI <span>演習ノート</span></b><div id="score"></div><button id="book">教科書</button></header>
 <aside><button id="close">閉じる</button><h2 id="label"></h2><progress value="0" max="6"></progress>
 <input type="search" placeholder="問題名・本文で検索" aria-label="検索">
 <nav><button>すべて</button><button>未回答</button><button>復習</button></nav>
-<div id="list"></div></aside>
+<select id="subject" hidden aria-label="分野"></select><div id="list"></div></aside>
 <main><div id="warn" hidden>このブラウザでは学習履歴を保存できません。</div>
 <div class="top"><span id="num"></span><button id="timer" aria-label="タイマーを一時停止または再開"></button><button id="flag"></button></div>
 <article></article>
