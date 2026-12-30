@@ -54,7 +54,7 @@ function lessonPanel(data){
  const stop=()=>{clearInterval(timer);timer=null;play.textContent='▶ 再生'};
  const draw=()=>{
   const [caption,svg]=data.steps[i];
-  art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220">'+svg+'</svg>';
+  art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 368 224">'+svg+'</svg>';
   text.textContent=caption;count.textContent=(i+1)+' / '+data.steps.length;
   prev.disabled=!i;next.disabled=i===data.steps.length-1;
   if(next.disabled)stop();

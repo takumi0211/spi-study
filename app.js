@@ -147,7 +147,7 @@ function paint(){
  }
 }
 function modal(title,desc){
- const s=$('section');s.replaceChildren(el('h2',title),el('p',desc));$('dialog').showModal();return s;
+ const s=$('dialog section');s.replaceChildren(el('h2',title),el('p',desc));$('dialog').showModal();return s;
 }
 $('#go').onclick=()=>{
  if(!graded){
@@ -178,8 +178,8 @@ $('#book').onclick=()=>{
   select.value=id;
   prev.disabled=!select.selectedIndex;next.disabled=select.selectedIndex===pages.length-1;
   const url=course.pages[id];
-  $('section p').textContent=course.times?.[id]||'';
-  img.alt='見開き p.'+id;attach(img,url);
+  $('dialog section p').textContent=course.times?.[id]||'';
+  img.alt='見開き p.'+id;img.onload=()=>{scroll.scrollLeft=id==q.spread&&q.page%2?scroll.scrollWidth:0;scroll.scrollTop=0};attach(img,url);
   scroll.scrollLeft=id==q.spread&&q.page%2?scroll.scrollWidth:0;
  }
  prev.onclick=()=>openPage(pages[select.selectedIndex-1]);
