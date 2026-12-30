@@ -7,8 +7,27 @@ const demo=qs===window.examples;
 const key='spi:v1:'+(demo?'demo':course.id);
 let db={};
 try{db=JSON.parse(localStorage.getItem(key)||'{}')}catch{$('#warn').hidden=false}
-function save(){
- try{localStorage.setItem(key,JSON.stringify(db))}catch{$('#warn').hidden=false}
+// Merge only fields edited here so another tab's notes and results survive.
+function save(fields=[],navigation=false,reset=[]){
+ try{
+  const latest=JSON.parse(localStorage.getItem(key)||'{}');
+  if(navigation){
+   latest.last=db.last;
+   if(db.practice)latest.practice=db.practice;else delete latest.practice;
+  }
+  for(const n of reset){
+   const entry=latest[qs[n].id];
+   if(entry)delete entry.draft;
+  }
+  if(fields.length){
+   const entry=latest[q.id]??={};
+   for(const field of fields){
+    if(field==='draft'&&!navigation&&entry.correct!=null&&entry.correct!==state(q).correct)continue;
+    if(field in state(q))entry[field]=state(q)[field];else delete entry[field];
+   }
+  }
+  localStorage.setItem(key,JSON.stringify(latest));
+ }catch{$('#warn').hidden=false}
 }
 let index=Math.max(0,qs.findIndex(q=>q.id===(location.hash.slice(1)||db.last)));
 let round=null,advanceAfter=0;
@@ -19,12 +38,12 @@ if(db.practice?.ids?.includes(qs[index].id)&&db.last===qs[index].id&&db.practice
  round.revisit=db.practice.revisit;
  round.done=new Set(db.practice.done.map(id=>byId.get(id)));
 }
-function saveRound(){
+function saveRound(fields=[],reset=[]){
  if(round){
   round.done??=new Set();
   db.practice={revisit:round.revisit,ids:round.map(n=>qs[n].id),done:[...round.done].map(n=>qs[n].id)};
  }else delete db.practice;
- save();
+ save(fields,true,reset);
 }
 let q,selected,graded,seconds,paused,filter=0;
 const state=item=>db[item.id]??={};
@@ -129,7 +148,7 @@ function star(){
  $('#flag').textContent=state(q).flag?'★ 復習':'☆ 復習';
  $('#flag').classList.toggle('active',!!state(q).flag);
 }
-$('#flag').onclick=()=>{state(q).flag=!state(q).flag;save();star();list()};
+$('#flag').onclick=()=>{state(q).flag=!state(q).flag;save(['flag']);star();list()};
 function adjacent(step){return round?round[round.indexOf(index)+step]:qs[index+step]?index+step:undefined}
 function attach(img,path){
  if(window.bookImage)window.bookImage(img,path);else img.src=path;
@@ -170,19 +189,20 @@ function remember(){
  if(!q||graded)return;
  if(selected!=null||seconds>0)state(q).draft={choice:selected,seconds};
  else delete state(q).draft;
- save();
+ save(['draft']);
 }
 window.addEventListener('pagehide',remember);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()});
-function show(n,retry=false){
+function show(n,retry=false,reset=[]){
  remember();
+ for(const pos of reset)delete state(qs[pos]).draft;
  index=n;advanceAfter=0;
  if(retry)round?.done?.delete(n);
  q=qs[n];opened.add(unitKey(q));matched.add(unitKey(q));db.last=q.id;
  history.replaceState(null,'','#'+q.id);
  const st=state(q);
  if(retry)delete st.draft;
- saveRound();
+ saveRound(retry?['draft']:[],reset);
  graded=!retry&&!st.draft&&st.correct!=null&&(!round||round.done.has(n));
  selected=graded?st.choice:st.draft?.choice??null;
  paused=graded;seconds=graded?st.seconds:st.draft?.seconds??0;
@@ -255,7 +275,7 @@ $('#go').onclick=e=>{
   Object.assign(state(q),{choice:selected,correct:selected===q.answer,seconds});
   advanceAfter=performance.now()+480;
   round?.done.add(index);
-  graded=paused=true;saveRound();paint();list();
+  graded=paused=true;saveRound(['draft','correct','choice','seconds']);paint();list();
   $('.feedback').scrollIntoView({block:'nearest'});return;
  }
  advance();
@@ -280,12 +300,12 @@ function advance(){
  for(const [label,test] of [['未回答を解く',i=>result(i)==null],['復習する',i=>result(i)===false||state(i).flag],['最初から解き直す',()=>true]]){
   if(round&&label==='未回答を解く')continue;
   const batch=(round||qs.map((_,i)=>i)).filter(i=>(!round||label!=='復習する'||round.done.has(i))&&test(qs[i]));if(!batch.length)continue;
-  const b=el('button',label);b.onclick=()=>{$('dialog').close();round=batch;show(round[0],label==='最初から解き直す')};s.append(b);
+  const b=el('button',label);b.onclick=()=>{$('dialog').close();round=batch;const fresh=label==='最初から解き直す';show(round[0],fresh,fresh?batch:[])};s.append(b);
  }
 };
 $('#again').onclick=()=>show(index,true);
 $('#prev').onclick=()=>show(adjacent(-1));
-$('textarea').oninput=e=>{state(q).note=e.target.value;save()};
+$('textarea').oninput=e=>{state(q).note=e.target.value;save(['note'])};
 $('input').oninput=list;
 $('#book').onclick=()=>{
  if(demo)return modal('自作例題','教科書版を開くには、専用のQRコードを読み取ってください。');
@@ -325,18 +345,27 @@ function drawer(open){
 }
 $('#menu').onclick=()=>drawer(true);
 $('#close').onclick=()=>drawer(false);
+window.matchMedia?.('(min-width:761px)').addEventListener('change',e=>{
+ if(e.matches&&$('aside.open'))drawer(false);
+});
+function chooseWithKey(n){
+ const option=document.querySelectorAll('.option')[n];
+ if(!option||option.disabled)return;
+ option.focus({preventScroll:true});
+ option.click();
+}
 document.onkeydown=e=>{
  if(e.key==='Escape'&&!$('dialog').open&&$('aside.open')){drawer(false);return}
  if($('dialog').open||e.target.matches('textarea,input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
 
  if($('aside.open')||e.repeat||e.altKey||e.isComposing)return;
  if(e.target===document.body||e.target.closest('.option')){
-  if(e.key==='Enter'&&e.target.matches('.option[aria-pressed=false]'))return;
+  if(!q.multi&&e.key==='Enter'&&e.target.matches('.option[aria-pressed=false]'))return;
   if(e.key==='Enter'){e.preventDefault();if(performance.now()>=advanceAfter)$('#go').click();return}
-  if(/^[a-z]$/i.test(e.key))document.querySelectorAll('.option')[letters.indexOf(e.key.toUpperCase())]?.click();
+  if(/^[a-z]$/i.test(e.key))chooseWithKey(letters.indexOf(e.key.toUpperCase()));
  }
  if(e.key==='ArrowLeft')$('#prev').click();
  if(e.key==='ArrowRight'&&graded&&performance.now()>=advanceAfter)$('#go').click();
- if(/^[1-9]$/.test(e.key))document.querySelectorAll('.option')[Number(e.key)-1]?.click();
+ if(/^[1-9]$/.test(e.key))chooseWithKey(Number(e.key)-1);
 };
 show(index);
