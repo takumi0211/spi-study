@@ -11,6 +11,7 @@ function save(){
  try{localStorage.setItem(key,JSON.stringify(db))}catch{$('#warn').hidden=false}
 }
 let index=Math.max(0,qs.findIndex(q=>q.id===(location.hash.slice(1)||db.last)));
+let round=null;
 let q,selected,graded,seconds,paused,filter=0;
 const state=item=>db[item.id]??={};
 const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -36,7 +37,7 @@ function list(){
   for(const item of items.filter(i=>i.subject===subject)){
    const n=qs.indexOf(item),b=el('button',String(n+1).padStart(2,'0')+'　'+item.title,item===q?'active':'');
    b.append(el('span',(state(item).flag?'★ ':'')+(result(item)==null?'':result(item)?'○':'×')));
-   b.onclick=()=>{if(n!==index)show(n);drawer(false)};
+   b.onclick=()=>{if(n!==index){round=null;show(n)}drawer(false)};
    box.append(b);
   }
  }
@@ -52,6 +53,7 @@ function star(){
  $('#flag').classList.toggle('active',!!state(q).flag);
 }
 $('#flag').onclick=()=>{state(q).flag=!state(q).flag;save();star();list()};
+function adjacent(step){return round?round[round.indexOf(index)+step]:qs[index+step]?index+step:undefined}
 function show(n,retry=false){
  index=n;q=qs[n];db.last=q.id;save();
  history.replaceState(null,'','#'+q.id);
@@ -60,7 +62,7 @@ function show(n,retry=false){
  selected=graded?st.choice:null;
  paused=graded;seconds=graded?st.seconds:0;
  $('#num').textContent='問 '+(n+1)+' / '+qs.length;
- $('#prev').disabled=!n;
+ $('#prev').disabled=adjacent(-1)==null;
  $('#notes').open=false;
  $('textarea').value=st.note||'';
  const a=$('article');
@@ -87,7 +89,7 @@ function paint(){
   b.className='option '+(graded&&i===q.answer?'good':selected===i?(graded?'bad':'active'):'');
  });
  $('#go').disabled=selected==null;
- $('#go').textContent=graded?(index===qs.length-1?'結果を見る':'次の問題 →'):'採点する';
+ $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):'採点する';
  $('#again').hidden=!graded;
  $('#timer').disabled=graded;
  const f=$('.feedback');
@@ -106,15 +108,15 @@ $('#go').onclick=()=>{
   graded=paused=true;save();paint();list();
   $('.feedback').scrollIntoView({block:'nearest'});return;
  }
- if(index<qs.length-1)return show(index+1);
+ if(adjacent(1)!=null)return show(adjacent(1),!!round);
  const s=modal(demo?'自作例題の結果':'演習結果',$('#score').textContent);
  for(const [label,test] of [['未回答を解く',i=>result(i)==null],['復習する',i=>result(i)===false||state(i).flag],['最初から解き直す',()=>true]]){
-  const n=qs.findIndex(test);if(n<0)continue;
-  const b=el('button',label);b.onclick=()=>{$('dialog').close();show(n,true)};s.append(b);
+  const batch=qs.map((item,i)=>test(item)?i:-1).filter(i=>i>=0);if(!batch.length)continue;
+  const b=el('button',label);b.onclick=()=>{$('dialog').close();round=batch;show(round[0],true)};s.append(b);
  }
 };
 $('#again').onclick=()=>show(index,true);
-$('#prev').onclick=()=>show(index-1);
+$('#prev').onclick=()=>show(adjacent(-1));
 $('textarea').oninput=e=>{state(q).note=e.target.value;save()};
 $('input').oninput=list;
 $('#book').onclick=()=>{
