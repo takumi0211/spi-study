@@ -13,7 +13,6 @@ function save(fields=[],navigation=false,reset=[]){
   const latest=JSON.parse(localStorage.getItem(key)||'{}');
   if(navigation){
    latest.last=db.last;
-   if(fields.includes('correct'))latest.recent=db.recent;
    if(db.practice)latest.practice=db.practice;else delete latest.practice;
   }
   for(const n of reset){
@@ -63,26 +62,14 @@ $('#again').before(skip);
 const jump=el('button','選択肢 ↓');
 jump.id='jump';jump.hidden=true;
 skip.after(jump);
-const resume=el('button','');
-resume.id='resume';resume.hidden=true;
-$('aside').append(resume);
-const recent=el('button','','recent');
-recent.hidden=true;
-resume.after(recent);
 const matching=el('div','','matching');
 const practiceMatches=el('button',''),resetFilters=el('button','条件を解除');
 matching.hidden=true;
 matching.append(practiceMatches,resetFilters);
-recent.after(matching);
+$('aside').append(matching);
 resetFilters.onclick=()=>{
  $('aside input').value='';filter=0;subjectFilter.selectedIndex=0;
  opened.add(unitKey(q));list();locate();$('#close').focus({preventScroll:true});
-};
-recent.onclick=()=>{
- const n=byId.get(db.recent);
- if(n==null)return;
- if(round&&!round.done?.has(n))round=null;
- show(n);drawer(false);
 };
 let readingAnchor=null,jumpFrame,readingTimer,onlyDrafts=false;
 const underway=item=>state(item).draft?.choice!=null||state(item).draft?.seconds>=15;
@@ -138,7 +125,7 @@ fontControl.onclick=()=>{
 function updateJump(){
  jumpFrame=0;
  const answers=$('.typeset .answers');
- if(!answers||graded||paused||innerWidth>760){jump.hidden=true;return}
+ if(!answers||graded||innerWidth>760){jump.hidden=true;return}
  const top=$('header').getBoundingClientRect().bottom+8;
  const bottom=innerHeight-$('.actions').offsetHeight;
  jump.hidden=$('article').offsetHeight<=bottom-top;
@@ -179,27 +166,12 @@ jump.onclick=()=>{
   node.classList.add('returning');setTimeout(()=>node.classList.remove('returning'),1200);
  }
 };
-function updateResume(){
- const last=qs[byId.get(db.recent)];
- recent.hidden=demo||!last||last===q||!!state(last).draft;
- if(!recent.hidden)recent.replaceChildren('↩ 直前の解答',el('small','p.'+last.page+'・問'+last.number));
- const scope=round||qs.map((_,i)=>i);
- const at=scope.indexOf(index);
- const next=graded?[...scope.slice(at+1),...scope.slice(0,at)].find(i=>round?!round.done.has(i):result(qs[i])==null):index;
- resume.hidden=demo||next==null;
- if(resume.hidden)return;
- const full=(graded?'次の未回答へ':'続きへ')+'　p.'+qs[next].page+'・問'+qs[next].number;
- resume.textContent=recent.hidden?full:(graded?'次へ':'続きへ')+'　問'+qs[next].number;
- resume.title=full;
- resume.onclick=()=>{if(next!==index)show(next);drawer(false)};
-}
 const unitKey=i=>i.subject+' / '+i.title;
 const opened=new Set([unitKey(qs[index])]);
 const matched=new Set();
 let toggleEvents;
 let lastSearch='';
 function list(){
- updateResume();
  const done=qs.filter(i=>result(i)!=null).length;
  const correct=qs.filter(result).length;
  $('#score').textContent='回答 '+done+' / '+qs.length;
@@ -295,9 +267,6 @@ function list(){
  $('aside').classList.toggle('review-mode',filter===2);
  if(!demo&&filter===2){
   items.sort((a,b)=>Number(result(b)===false)-Number(result(a)===false));
-  resume.hidden=!items.length;
-  resume.textContent='苦手を復習（'+items.length+'問）';resume.title=resume.textContent;
-  resume.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};
  }
  if(!demo&&items.length){const run=el('button','この範囲を解く（'+items.length+'問）','start');run.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};box.prepend(run)}
  if(!demo&&filter===2&&!query){
@@ -407,15 +376,11 @@ function remember(){
  save(['draft']);
 }
 window.addEventListener('pagehide',remember);
-let hiddenAt;
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden){hiddenAt=Date.now();remember()}
- else if(!graded&&hiddenAt&&Date.now()-hiddenAt>=30000){paused=true;clock();paint()}
-});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()});
 function show(n,retry=false,reset=[]){
  remember();
  for(const pos of reset)delete state(qs[pos]).draft;
- const opening=!q;clearTimeout(readingTimer);readingAnchor=null;index=n;advanceAfter=0;
+ clearTimeout(readingTimer);readingAnchor=null;index=n;advanceAfter=0;
  if(retry)round?.done?.delete(n);
  q=qs[n];opened.add(unitKey(q));matched.add(unitKey(q));db.last=q.id;
  history.replaceState(null,'','#'+q.id);
@@ -424,7 +389,7 @@ function show(n,retry=false,reset=[]){
  saveRound(retry?['draft']:[],reset);
  graded=!retry&&!st.draft&&st.correct!=null&&(!round||round.done.has(n));
  selected=graded?st.choice:st.draft?.choice??null;
- paused=graded||!!(st.draft&&(opening||underway(q)));seconds=graded?st.seconds:st.draft?.seconds??0;
+ paused=graded;seconds=graded?st.seconds:st.draft?.seconds??0;
  $('#num').textContent=round?(round.indexOf(n)+1)+' / '+round.length:'問 '+(n+1)+' / '+qs.length;
  $('#prev').disabled=adjacent(-1)==null;
  $('#notes').open=false;
@@ -481,20 +446,13 @@ function paint(){
  });
  const picked=selected==null?'':q.multi?selected:letters[selected];
  const compact=picked.length>3?picked.length+'つ':[...picked].join('・');
- const waiting=paused&&!graded;
- $('#go').disabled=!waiting&&!picked;
- $('#go').classList.toggle('waiting',waiting);
+ $('#go').disabled=!picked&&!graded;
  $('#go').removeAttribute('aria-label');
- if(!graded&&!waiting&&picked)$('#go').setAttribute('aria-label',[...picked].join('、')+'を採点');
- if(graded||waiting)jump.hidden=true;
+ if(!graded&&picked)$('#go').setAttribute('aria-label',[...picked].join('、')+'を採点');
+ if(graded)jump.hidden=true;
  scheduleJump();
  if(q.multi&&$('.answers>small'))$('.answers>small').textContent='複数選択　·　'+(selected?selected.length+'つ選択'+(graded?'済み':'中'):'すべて選択');
- $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):waiting?'▶ 再開 '+time(seconds):picked?compact+'を採点':'答えを選択';
- if(waiting){
-  const detail=(picked?compact+'選択中':'未選択')+(seconds?'・'+time(seconds):'');
-  $('#go').replaceChildren('▶ 再開する',el('small',detail));
-  $('#go').setAttribute('aria-label','再開、'+detail);
- }
+ $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):picked?compact+'を採点':'答えを選択';
  $('#again').hidden=!graded;
  $('#skip').hidden=graded||(!round&&adjacent(1)==null);
  clock();
@@ -550,17 +508,15 @@ document.addEventListener('pointerdown',e=>{
 $('.actions').addEventListener('click',e=>{
  const button=e.target.closest('#go,#prev,#skip,#again');
  if(e.pointerType!=='touch'||!button)return;
- if(tapGuard&&e.timeStamp-tapGuard.time<480&&(tapGuard.resuming&&button.id==='go'||Math.hypot(e.clientX-tapGuard.x,e.clientY-tapGuard.y)<32)){
+ if(tapGuard&&e.timeStamp-tapGuard.time<480&&(Math.hypot(e.clientX-tapGuard.x,e.clientY-tapGuard.y)<32)){
   e.stopPropagation();return;
  }
- const resuming=button.id==='go'&&!graded&&paused;
- tapGuard=button.id==='go'&&!graded&&!resuming?null:{resuming,time:e.timeStamp,x:e.clientX,y:e.clientY};
+ tapGuard=button.id==='go'&&!graded?null:{time:e.timeStamp,x:e.clientX,y:e.clientY};
 },true);
 $('#go').onclick=e=>{
- if(paused&&!graded){paused=false;clock();paint();return}
  if(graded&&e.isTrusted&&performance.now()<advanceAfter)return;
  if(!graded){
-  delete state(q).draft;db.recent=q.id;
+  delete state(q).draft;
   Object.assign(state(q),{choice:selected,correct:selected===q.answer,seconds});
   advanceAfter=performance.now()+480;
   round?.done.add(index);
@@ -663,91 +619,3 @@ document.onkeydown=e=>{
  if(/^[1-9]$/.test(e.key))chooseWithKey(Number(e.key)-1);
 };
 show(index);
-
-// Backups contain only this course's learning records. Never copy browser storage wholesale.
-if(!demo){
- const settings=el('button','学習データの引き継ぎ・設定','transfer');
- $('aside').append(settings);
- function cleanRecords(raw){
-  if(!raw||!byId.has(raw.last))throw Error();
-  const data={last:raw.last};
-  if(byId.has(raw.recent))data.recent=raw.recent;
-  const practice=raw.practice;
-  if(practice){
-   const {ids,done}=practice;
-   if(!Array.isArray(ids)||!Array.isArray(done)||!ids.includes(raw.last)||
-      ids.length>qs.length||new Set(ids).size!==ids.length||!ids.every(id=>byId.has(id))||
-      !done.every(id=>ids.includes(id)))throw Error();
-   data.practice={ids,done,revisit:!!practice.revisit};
-  }
-  const anchor=a=>Number.isInteger(a?.i)&&Number.isFinite(a.offset)?{i:a.i,offset:a.offset}:null;
-  for(const item of qs){
-   const entry=raw[item.id];
-   if(!entry)continue;
-   const out={};
-   const check=record=>{
-    const {choice,seconds}=record;
-    if(!Number.isSafeInteger(seconds)||seconds<0)throw Error();
-    if(choice!=null&&!(item.multi?typeof choice==='string'&&/^[A-Z]+$/.test(choice)&&
-       [...choice].every(c=>letters.indexOf(c)<item.options.length):
-       Number.isInteger(choice)&&choice>=0&&choice<item.options.length))throw Error();
-    return {choice,seconds};
-   };
-   if(entry.correct!=null){
-    Object.assign(out,check(entry));
-    if(out.choice==null)throw Error();
-    out.correct=out.choice===item.answer;
-   }
-   if(typeof entry.note==='string')out.note=entry.note;
-   if(typeof entry.flag==='boolean')out.flag=entry.flag;
-   const d=entry.draft;
-   if(d)out.draft={...check(d),position:anchor(d.position),readingAnchor:anchor(d.readingAnchor),marked:Number.isInteger(d.marked)?d.marked:-1};
-   if(Object.keys(out).length)data[item.id]=out;
-  }
-  return data;
- }
- settings.onclick=()=>{
-  remember();
-  const panel=modal('学習データの引き継ぎ','今の端末でファイルを保存し、新しい端末で教科書版を開いて読み込んでください。メモを含むので、自分だけが使える場所に保存してください。');
-  const group=el('div','','transfer-tools');
-  const download=el('button','学習データを保存'),upload=el('button','ファイルから引き継ぐ');
-  const input=el('input',''),report=el('p','');
-  input.type='file';input.accept='.json,application/json';input.hidden=true;
-  report.setAttribute('role','status');
-  download.onclick=()=>{
-   try{
-    const records=cleanRecords(JSON.parse(localStorage.getItem(key)));
-    const file=new Blob([JSON.stringify({format:'spi-progress-v1',course:course.id,records})],{type:'application/json'});
-    const link=el('a','');
-    link.href=URL.createObjectURL(file);
-    link.download='SPI-'+new Date().toISOString().slice(0,10)+'.json';
-    group.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-    report.textContent='保存先を確認してください。教材の鍵と写真は含まれません。';
-   }catch{report.textContent='保存できませんでした。ブラウザの保存設定を確認してください。'}
-  };
-  upload.onclick=()=>input.click();
-  input.onchange=async()=>{
-   const file=input.files[0];if(!file)return;
-   input.value='';
-   try{
-    const backup=JSON.parse(await file.text());
-    if(backup.format!=='spi-progress-v1'||backup.course!==course.id)throw Error();
-    const records=cleanRecords(backup.records);
-    const count=qs.filter(item=>records[item.id]?.correct!=null).length;
-    if(!panel.contains(group)||!$('dialog').open)return;
-    if(!confirm('回答済み '+count+'問のデータを読み込みます。この端末のSPI履歴・メモ・途中の解答は置き換わります。続けますか？'))return;
-    localStorage.setItem(key,JSON.stringify(records));
-    graded=true; // Do not let pagehide save the old draft over the imported one.
-    history.replaceState(null,'','#'+records.last);
-    location.reload();
-   }catch{report.textContent='読み込めませんでした。SPIの学習データと端末の空き容量を確認してください。'}
-  };
-  group.append(download,upload,input,report);
-  if(window.forgetBook){
-   const forget=el('button','この端末の鍵を削除');
-   forget.onclick=window.forgetBook;group.append(forget);
-  }
-  panel.append(group);
- };
-}

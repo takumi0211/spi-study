@@ -98,8 +98,5 @@
     notice.textContent = 'このブラウザには保存できません。次回も専用リンクから開いてください。';
     document.querySelector('main').prepend(notice);
   }
-  window.forgetBook = () => {
-    if (confirm('この端末の鍵を削除します。履歴とメモは残ります。次回は専用リンクが必要です。')) forget();
-  };
   loadApp();
 })();
