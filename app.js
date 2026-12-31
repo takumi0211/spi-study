@@ -88,7 +88,9 @@ new ResizeObserver(scheduleJump).observe($('article'));
 jump.onclick=()=>{
  const up=jump.dataset.up==='true';
  if(!up)readingY=scrollY;
- const top=up?(readingY??0):scrollY+$('.answers').getBoundingClientRect().top-$('header').getBoundingClientRect().bottom-8;
+ const ask=$('.prompt h1');
+ const target=$('.prompt .reading')&&ask&&ask.offsetHeight<=120?ask:$('.answers');
+ const top=up?(readingY??0):scrollY+target.getBoundingClientRect().top-$('header').getBoundingClientRect().bottom-8;
  window.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 };
 function updateResume(){
@@ -190,11 +192,19 @@ function list(){
    }
   }
  }
+ $('aside').classList.toggle('review-mode',filter===2);
+ if(!demo&&filter===2){
+  items.sort((a,b)=>Number(result(b)===false)-Number(result(a)===false));
+  resume.hidden=!items.length;
+  resume.textContent='苦手を復習（'+items.length+'問）';
+  resume.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};
+ }
  if(!demo&&items.length){const run=el('button','この範囲を解く（'+items.length+'問）','start');run.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};box.prepend(run)}
  if(!items.length)box.append(el('p',!query&&filter===2?'間違えた問題と★を付けた問題がここに並びます。':'該当する問題はありません。'));
  if(!items.length){
-  const clear=el('button','条件をリセット');
-  clear.onclick=()=>{$('input').value='';filter=0;subjectFilter.selectedIndex=0;list()};
+  const emptyReview=filter===2&&!query&&!subjectFilter.selectedIndex;
+  const clear=el('button',emptyReview?'未回答を見る':'条件をリセット','clear');
+  clear.onclick=()=>{$('input').value='';filter=emptyReview?1:filter===2?2:0;subjectFilter.selectedIndex=0;list()};
   box.append(clear);
  }
 }
@@ -354,7 +364,18 @@ function paint(){
    f.firstChild.after(row);star();
   }
   const lesson=findLesson(q);
-  if(lesson)f.append(lessonPanel(lesson));
+  if(lesson){
+   const figure=lessonPanel(lesson);
+   const head=el('div','','solution-nav');
+   const summary=f.firstChild;
+   const explain=el('button','解説'),diagram=el('button','図解');
+   summary.before(head);
+   head.append(summary,explain,diagram);
+   const move=target=>target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+   explain.onclick=()=>move(f);
+   diagram.onclick=()=>move(figure);
+   f.append(figure);
+  }
   if(q.source)f.append(answerPhoto(q));
   if(q.print){
    if(q.print.note)f.append(el('small',q.print.note,'source-note'));
@@ -377,7 +398,7 @@ $('#go').onclick=e=>{
   advanceAfter=performance.now()+480;
   round?.done.add(index);
   graded=paused=true;saveRound(['draft','correct','choice','seconds']);paint();list();
-  $('.feedback').scrollIntoView({block:'nearest'});return;
+  $('.feedback').scrollIntoView({block:innerWidth<=760?'start':'nearest'});return;
  }
  advance();
 };
@@ -459,6 +480,7 @@ function chooseWithKey(n){
  option.click();
 }
 document.onkeydown=e=>{
+ if($('.lesson-focus[open]'))return;
  if(e.key==='Escape'&&!$('dialog').open&&$('aside.open')){drawer(false);return}
  if($('dialog').open||e.target.matches('textarea,input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
 

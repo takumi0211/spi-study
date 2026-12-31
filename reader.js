@@ -196,17 +196,73 @@ function lessonPanel(data){
    phases.append(tab);
   }
  }
- let i=0,timer;
- const stop=()=>{clearInterval(timer);timer=null;play.textContent='▶ 再生'};
+ let i=0,timer,observer;
+ const heading=el('div','','lesson-heading');
+ const expand=el('button','拡大 ↗','focus-open');
+ expand.setAttribute('aria-label','図解を拡大');
+ const speed=el('button','','pace');
+ const paces=['ふつう','ゆっくり','はやい'];
+ let pace=0;
+ try{pace=Math.max(0,paces.indexOf(localStorage.getItem('spi:pace')))}catch{}
+ function displayPace(){
+  speed.textContent=paces[pace];
+  speed.setAttribute('aria-label','再生速度 '+paces[pace]+'。押すと'+paces[(pace+1)%3]);
+ }
+ displayPace();
+ const stop=()=>{
+  clearTimeout(timer);timer=null;
+  observer?.disconnect();
+  document.removeEventListener('visibilitychange',stop);
+  play.textContent=next.disabled?'↻ もう一度':'▶ 再生';
+ };
+ function schedule(){
+  clearTimeout(timer);
+  const ms=Math.max(4000,Math.min(12000,1800+text.textContent.length*130));
+  timer=setTimeout(()=>{
+   if(!panel.isConnected||document.hidden||$('dialog[open]:not(.lesson-focus)')||$('aside.open'))return stop();
+   i++;draw();
+   if(!next.disabled)schedule();
+  },ms*[1,1.6,.7][pace]);
+ }
+ speed.onclick=()=>{
+  pace=(pace+1)%3;
+  displayPace();
+  try{localStorage.setItem('spi:pace',paces[pace])}catch{}
+  if(timer)schedule();
+ };
+ expand.onclick=()=>{
+  stop();
+  const dialog=el('dialog','','lesson-focus');
+  dialog.setAttribute('aria-label',data.title);
+  const close=el('button','閉じる','focus-close');
+  const spacer=el('div','');
+  spacer.style.height=panel.getBoundingClientRect().height+'px';
+  panel.before(spacer);
+  const position=window.scrollY;
+  heading.append(close);
+  dialog.append(panel);document.body.append(dialog);
+  close.onclick=()=>dialog.close();
+  dialog.onclose=()=>{
+   stop();close.remove();spacer.replaceWith(panel);dialog.remove();
+   window.scrollTo(0,position);
+   expand.focus({preventScroll:true});
+  };
+  dialog.onkeydown=e=>{
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();(e.key==='ArrowLeft'?prev:next).click();
+   }
+  };
+  dialog.showModal();close.focus({preventScroll:true});
+ };
  const draw=()=>{
   const [caption,svg,values]=data.steps[i];
   if(data.visual){
    art.replaceChildren(diagramFrame(svg,values));
    [...phases.children].forEach((tab,j)=>tab.setAttribute('aria-pressed',i===j));
   }else art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 368 224">'+svg+'</svg>';
-  text.textContent=caption;count.textContent=(i+1)+' / '+data.steps.length;
+  text.textContent=caption;text.scrollTop=0;count.textContent=(i+1)+' / '+data.steps.length;
   prev.disabled=!i;next.disabled=i===data.steps.length-1;
-  if(next.disabled){stop();play.textContent='↻ もう一度'}
+  if(!timer||next.disabled)stop();
  };
  prev.onclick=()=>{stop();i--;draw()};
  next.onclick=()=>{stop();i++;draw()};
@@ -214,13 +270,20 @@ function lessonPanel(data){
   if(timer)return stop();
   if(next.disabled)i=0;
   draw();play.textContent='Ⅱ 停止';
-  timer=setInterval(()=>{
-   if(!panel.isConnected||document.hidden||$('dialog').open||$('aside.open'))return stop();
-   i++;draw();
-  },data.visual?5400:3600);
+  document.addEventListener('visibilitychange',stop);
+  observer=new MutationObserver(()=>{
+   if($('dialog[open]:not(.lesson-focus)')||$('aside.open')||!panel.isConnected)stop();
+  });
+  observer.observe($('aside'),{attributes:true,attributeFilter:['class']});
+  observer.observe($('dialog'),{attributes:true,attributeFilter:['open']});
+  observer.observe($('article'),{childList:true});
+  schedule();
  };
- const bar=el('div','','bar');bar.append(prev,play,next,count);
- panel.append(el('h3',data.title));
+ text.setAttribute('aria-live','polite');
+ text.tabIndex=0;
+ const bar=el('div','','bar');bar.append(prev,play,next,speed);
+ heading.append(el('h3',data.title),count,expand);
+ panel.append(heading);
  if(data.visual)panel.append(phases);
  panel.append(art,text,bar);draw();return panel;
 }
