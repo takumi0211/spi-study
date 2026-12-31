@@ -3,7 +3,7 @@
   'use strict';
   const app = new URL('app.js', document.currentScript.src);
   const slot = 'spi-study:invitation:v1';
-  // Opening the invitation in an existing demo tab can be a hash-only navigation.
+  // Opening the invitation in an existing tab can be a hash-only navigation.
   addEventListener('hashchange', () => {
     if (location.hash.startsWith('#key=')) location.reload();
   });
@@ -29,7 +29,24 @@
   if (!invitation && location.protocol !== 'file:' && !window.course) {
     token = stored('sessionStorage') || stored('localStorage');
   }
-  if (!token && !invitation) return loadApp();
+  function entry(message=''){
+    document.body.classList.add('locked');
+    const form=document.createElement('form');
+    form.className='entrance';
+    form.innerHTML='<h1>SPI</h1><p>初回は専用リンクを開くか、下に貼り付けてください。次回からは同じブラウザで自動で開きます。</p><input type="password" aria-label="専用リンクまたは鍵" autocomplete="off" placeholder="専用リンクまたは鍵"><button>教材を開く</button><small role="alert"></small>';
+    form.querySelector('small').textContent=message;
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const raw=form.querySelector('input').value.trim().split('#key=').at(-1);
+      if(!/^[A-Za-z0-9_-]{43}$/.test(raw)){
+        form.querySelector('small').textContent='専用リンクを最後までコピーしてください。';
+        return;
+      }
+      location.hash='key='+raw;
+    };
+    document.body.append(form);
+  }
+  if (!token && !invitation) return entry();
 
   const article = document.querySelector('article');
   article.textContent = '教材を開いています…';
@@ -41,14 +58,6 @@
     const bytes = new Uint8Array(await response.arrayBuffer());
     const params = {name:'AES-GCM', iv:bytes.subarray(0,12), additionalData:new TextEncoder().encode(name)};
     return crypto.subtle.decrypt(params, key, bytes.subarray(12));
-  }
-  function forget() {
-    store('localStorage', null);
-    store('sessionStorage', null);
-    location.replace(location.pathname);
-  }
-  function button(label, action) {
-    return Object.assign(document.createElement('button'), {textContent:label, onclick:action});
   }
   try {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw Error('Invalid invitation');
@@ -86,9 +95,7 @@
     };
     window.course = course;
   } catch {
-    article.textContent = '教材を開けませんでした。通信環境を確認して、専用リンクから開き直してください。';
-    article.append(document.createElement('br'), button('鍵を削除して例題へ', forget));
-    return;
+    return entry('教材を開けませんでした。通信環境と専用リンクを確認してください。');
   }
   // Only remember an invitation after the textbook has opened successfully.
   store('sessionStorage', token);

@@ -3,20 +3,33 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SPI ｜ 演習ノート</title>
 <link rel="stylesheet" href="style.css">
-<script defer src="examples.js"></script>
+<!-- inline-course -->
 <!-- Local course data can set window.course before app.js -->
 <script defer src="reader.js"></script>
-<script defer src="unlock.js?v=2"></script></head>
+<script defer src="unlock.js?v=3"></script></head>
 <body>
-<header><button id="menu" aria-label="目次を開く">☰</button><b>SPI <span>演習ノート</span></b><div id="score"></div><button id="book" hidden>教科書</button></header>
-<aside><div class="index-head"><h2 id="label"></h2><button id="type-size" hidden>文字</button><button id="close">閉じる</button></div><progress value="0" max="6"></progress>
-<input type="search" enterkeyhint="search" placeholder="本文・問番号・ページ（p.48）" aria-label="検索">
+<header>
+ <button id="menu" aria-label="目次を開く"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v16M5 8h2M5 11h2M5 14h2"/></svg></button>
+ <b><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 5Q8 3 15 7V29Q9 25 2 27Z"/><path d="M17 7Q23 3 30 5V27Q24 25 17 29Z" opacity=".72"/></svg>SPI</b>
+ <div class="dock">
+  <button id="study"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V20Q7 18 12 21Q17 18 22 20V5Q17 3 12 6V21"/></svg>演習</button>
+  <button id="plan"><svg viewBox="0 0 24 24"><path d="M4 5h1m3 0h12M4 12h1m3 0h12M4 19h1m3 0h12"/></svg>学習順</button>
+  <button id="book"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M5 6h14M7 3h10M9 13h6"/></svg>教科書</button>
+  <button id="review"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M2 5v6h6M12 6v6l4 2"/></svg>復習</button>
+ </div>
+ <button id="type-size" aria-label="文字サイズ"></button>
+</header>
+<div id="veil" hidden></div>
+<aside><div class="index-head"><h2 id="label"></h2><div id="score"></div><button id="close">閉じる</button></div><progress value="0" max="6"></progress>
+<input type="search" enterkeyhint="search" placeholder="問題名・ページで検索" aria-label="検索">
 <nav><button>すべて</button><button>未回答</button><button>復習</button></nav>
 <select id="subject" hidden aria-label="分野"></select><div id="list"></div></aside>
 <main><div id="warn" hidden>このブラウザでは学習履歴を保存できません。</div>
-<div class="top"><span id="num"></span><button id="timer" aria-label="タイマーを一時停止または再開"></button><button id="flag"></button></div>
+<div id="crumb"></div>
+<div class="page-title"><h2></h2><button id="prev" aria-label="前の問題">‹</button><button id="skip" aria-label="次の問題">›</button></div>
+<div class="top"><span id="num"></span><button id="timer" aria-label="タイマーを一時停止または再開"></button></div>
 <article></article>
-<div class="actions"><button id="prev">← 前へ</button><button id="again">解き直す</button><button id="go"></button></div>
+<div class="actions"><button id="flag"></button><button id="again">解き直す</button><button id="go"></button></div>
 <details id="notes" hidden><summary>自分のメモ</summary><textarea rows="4" aria-label="メモ" placeholder="気づいたことや解き方を記録"></textarea><small>このブラウザに保存されます</small></details>
 </main>
 <dialog><form method="dialog"><button>閉じる</button></form><section></section></dialog>

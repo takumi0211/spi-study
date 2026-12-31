@@ -138,6 +138,11 @@ function diagramFrame(type,rows,height=202){
    const dy=heights[i]*scale,gap=grid?4:21;
    let x=4;
    row.forEach((value,j)=>{
+    // One shared condition spans the two alternatives.
+    if(grid&&row.length===3&&row[1]===row[2]&&clean(row[1])==='片方以上'&&j>0){
+     if(j===1)tile(x,y,width(row,1)+gap+width(row,2),dy-4,marked(value)?'*少なくとも一方':'少なくとも一方');
+     return;
+    }
     const w=width(row,j);
     tile(x,y,w,dy-4,value,grid&&i===0&&rows.length>1);
     x+=w;
