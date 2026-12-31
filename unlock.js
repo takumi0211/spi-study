@@ -1,7 +1,7 @@
 // No secret or course URL is embedded in this public loader.
 (async () => {
   'use strict';
-  const app = new URL('app.js?v=4', document.currentScript.src);
+  const app = new URL('app.js?v=5', document.currentScript.src);
   const slot = 'spi-study:invitation:v1';
   // Opening the invitation in an existing tab can be a hash-only navigation.
   addEventListener('hashchange', () => {
@@ -34,6 +34,10 @@
     const form=document.createElement('form');
     form.className='entrance';
     form.innerHTML='<h1>SPI</h1><p>初回は専用リンクを開くか、下に貼り付けてください。次回からは同じブラウザで自動で開きます。</p><input type="password" aria-label="専用リンクまたは鍵" autocomplete="off" placeholder="専用リンクまたは鍵"><button>教材を開く</button><small role="alert"></small>';
+    if (navigator.standalone || matchMedia('(display-mode: standalone)').matches || new URLSearchParams(location.search).has('home')) {
+      form.querySelector('h1').textContent='SPI 演習ノート';
+      form.querySelector('p').textContent='このアイコンで初めて開くときは、専用リンクを一度貼り付けてください。次回から教科書版が自動で開きます。';
+    }
     form.querySelector('small').textContent=message;
     form.onsubmit=e=>{
       e.preventDefault();
@@ -42,7 +46,8 @@
         form.querySelector('small').textContent='専用リンクを最後までコピーしてください。';
         return;
       }
-      location.hash='key='+raw;
+      history.replaceState(null, '', '#key='+raw);
+      location.reload();
     };
     document.body.append(form);
   }

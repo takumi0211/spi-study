@@ -1,7 +1,8 @@
 {
   "name": "SPI 演習ノート",
   "short_name": "SPI演習",
-  "start_url": "./",
+  "id": "./",
+  "start_url": "./?home=5",
   "scope": "./",
   "display": "browser",
   "theme_color": "#0849c9",
