@@ -1,7 +1,7 @@
 // No secret or course URL is embedded in this public loader.
 (async () => {
   'use strict';
-  const app = new URL('app.js', document.currentScript.src);
+  const app = new URL('app.js?v=4', document.currentScript.src);
   const slot = 'spi-study:invitation:v1';
   // Opening the invitation in an existing tab can be a hash-only navigation.
   addEventListener('hashchange', () => {
