@@ -80,7 +80,8 @@ function list(){
   b.onclick=()=>{filter=i;list()};
  });
  const query=$('input').value.trim().toLowerCase();
- const items=qs.filter(i=>(demo||!$('.only').classList.contains('active')||findLesson(i))&&(!subjectFilter.selectedIndex||demo||i.subject===subjectFilter.value)&&[i.subject,i.title,i.question,i.passage,i.page,i.number,i.topic].join(' ').toLowerCase().includes(query)
+ const pageMatch=query.normalize('NFKC').match(/^(?:p\.?\s*|ページ\s*)(\d+)$|^(\d+)\s*(?:頁|ページ)$/);
+ const items=qs.filter(i=>(demo||!$('.only').classList.contains('active')||findLesson(i))&&(!subjectFilter.selectedIndex||demo||i.subject===subjectFilter.value)&&(pageMatch?i.page===Number(pageMatch[1]||pageMatch[2]):[i.subject,i.title,i.question,i.passage,i.page,i.number,i.topic,i.print?.body,i.print?.ask,...i.options].join(' ').toLowerCase().includes(query))
    && (!filter||(filter===1?result(i)==null:state(i).flag||result(i)===false)));
  const searching=!!query||filter!==0||$('.only')?.classList.contains('active');
  const signature=[query,filter,subjectFilter.value,$('.only')?.classList.contains('active')].join('|');
@@ -126,7 +127,9 @@ function list(){
    for(const item of rows){
     const n=qs.indexOf(item),b=el('button','',item===q?'active':'');
     const label=demo?item.title:item.question.replace(/^問[0-9-]+\s*/,'');
-    b.append(el('strong',demo?String(n+1):item.number),el('div',label));
+    const number=el('strong',demo?String(n+1):item.number);
+    if(!demo)number.append(el('small','p.'+item.page));
+    b.append(number,el('div',label));
     const status=(state(item).flag?'★':'')+(result(item)==null?'':result(item)?'○':'×');
     b.append(el('i',status||(findLesson(item)?'▶':'')));
     b.title=label;
@@ -165,7 +168,7 @@ function sourcePhoto(a){
   const canvas=el('canvas','');canvas.width=w;const extra=full?null:current.extra;canvas.height=h+(extra?.[3]||0);
   const ctx=canvas.getContext('2d');
   if(extra)ctx.drawImage(img,...extra,0,0,w,extra[3]);
-  ctx.drawImage(img,x,y,w,h,0,extra?.[3]||0,w,h);
+  if(full)ctx.drawImage(img,0,0);else drawQuestion(ctx,img,current,extra?.[3]||0);
   canvas.setAttribute('role','button');canvas.tabIndex=0;
   canvas.setAttribute('aria-label','問題を拡大');
   canvas.onclick=()=>{
@@ -211,21 +214,25 @@ function show(n,retry=false,reset=[]){
  $('#notes').open=false;
  $('textarea').value=st.note||'';
  const a=$('article');
+ a.classList.toggle('typeset',!!q.print);
+ if(q.print)paperPrompt(a,q);
+ else {
  a.replaceChildren(el('small',q.subject+'　/　'+q.title+(demo?'　·　自作例題':'　p.'+q.page)),el('h1',q.question));
  if(q.passage)a.append(el('blockquote',q.passage));
  if(q.rect)sourcePhoto(a);
  if(q.image)a.append(Object.assign(el('img',''),{src:q.image,alt:q.alt||'問題の図'}));
+ }
  const answers=el('section','','answers');
  if(q.rect){
   const prompt=el('div','','prompt');prompt.append(...a.children);
   a.append(prompt,answers);
  }
- const pad=el('div','','pad');
+ const pad=el('div','',q.print?'pad written':'pad');
  pad.style.setProperty('--columns',q.options.length<=6?q.options.length:q.options.length<=8?4:5);
- if(q.rect){answers.append(el('small',q.multi?'該当するものをすべて選択':'記号を1つ選択'),pad)}
+ if(q.rect){answers.append(el('small',q.multi?'選択肢　·　すべて選択':'選択肢　·　1つ選択'),pad)}
  q.options.forEach((opt,i)=>{
   const b=el('button','','option');
-  b.append(el('strong',letters[i]),el('span',opt));
+  const optionText=el('span','');richText(optionText,opt);b.append(el('strong',letters[i]),optionText);
   b.onclick=()=>{
    if(q.multi){
     const set=new Set(selected||'');

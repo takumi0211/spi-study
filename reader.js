@@ -1,4 +1,17 @@
 'use strict';
+// Draw the same part of the photographed page in the exercise and the copied image.
+function drawQuestion(ctx,img,item,offset){
+ const [x,y,w,h]=item.rect;
+ ctx.save();
+ ctx.translate(0,offset);
+ if(item.clip){
+  const [tl,tr,bl,br]=item.clip;
+  ctx.beginPath();ctx.moveTo(0,tl);ctx.lineTo(w,tr);
+  ctx.lineTo(w,br);ctx.lineTo(0,bl);ctx.closePath();ctx.clip();
+ }
+ ctx.drawImage(img,x,y,w,h,0,0,w,h);
+ ctx.restore();
+}
 function imageTools(current,img){
  const wrap=el('div','','tools');
  const copy=el('button','ChatGPT用にコピー','copy');
@@ -18,7 +31,7 @@ function imageTools(current,img){
   ctx.font='20px system-ui';
   lines.forEach((line,i)=>ctx.fillText(line,18,72+34*i));
   if(current.extra)ctx.drawImage(img,...current.extra,0,offset-current.extra[3],current.extra[2],current.extra[3]);
-  ctx.drawImage(img,x,y,w,h,0,offset,w,h);
+  drawQuestion(ctx,img,current,offset);
   const blob=new Promise(resolve=>c.toBlob(resolve,'image/png'));
   try{
    await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
@@ -36,6 +49,18 @@ function answerPhoto(item){
   const t=Number(item.official);
   const s=modal('別冊　問'+item.number,'IMG_3815　'+time(t)+'　画像をタップで拡大');
   const view=el('div','','reader'),img=el('img','');img.alt='解答と解説';
+  if(item.continued){
+   let second=false;
+   const toggle=el('button','解説の続き →');
+   toggle.onclick=()=>{
+    second=!second;
+    toggle.textContent=second?'← 解説の最初に戻る':'解説の続き →';
+    const file=second?item.continued:item.source;
+    s.querySelector('p').textContent='IMG_3815　'+time(Number(file.slice(2,-4)))+'　画像をタップで拡大';
+    view.classList.remove('zoom');view.scrollTo(0,0);attach(img,file);
+   };
+   s.append(toggle);
+  }
   img.onclick=()=>view.classList.toggle('zoom');
   view.append(img);s.append(view);attach(img,item.source);
  };
@@ -69,4 +94,121 @@ function lessonPanel(data){
  };
  const bar=el('div','','bar');bar.append(prev,play,next,count);
  panel.append(el('h3',data.title),art,text,bar);draw();return panel;
+}
+// The exercise can be read and graded without fetching the photographed pages.
+function richText(container,text){
+ for(const [n,part] of text.split(/【([^】]+)】/gu).entries()){
+  if(n%2)container.append(el('u',part));
+  else container.append(document.createTextNode(part));
+ }
+}
+function paperText(item){
+ const t=item.print;
+ return ['SPI　'+item.subject+'　教科書 p.'+item.page+'　問'+item.number,t.body,
+  (t.table||[]).map(row=>row.join(' ｜ ')).join('\n'),t.ask,
+  item.multi?'該当するものをすべて選ぶ。':'',
+  ...item.options.map((opt,i)=>letters[i]+'　'+opt)].filter(Boolean).join('\n');
+}
+function paperTable(rows){
+ const scroller=el('div','','table-scroll');
+ scroller.tabIndex=0;
+ let table;
+ for(const values of rows){
+  if(!values.some(Boolean)){table=null;continue}
+  if(values.length===1){table=null;scroller.append(el('div',values[0],'table-title'));continue}
+  const first=!table;
+  if(first){table=el('table','');scroller.append(table)}
+  const tr=el('tr','');
+  values.forEach((v,i)=>{
+   const cell=el(first||!i?'th':'td',String(v));if(first||!i)cell.scope=first?'col':'row';
+   tr.append(cell);
+  });
+  table.append(tr);
+ }
+ return scroller;
+}
+function paperFigure(item){
+ const btn=el('button','','plate');
+ btn.setAttribute('aria-label','問'+item.number+'の図を拡大');
+ const pic=el('img','');pic.alt='問'+item.number+'の図';
+ pic.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(item.print.svg);
+ btn.append(pic,el('span','拡大 ↗'));
+ btn.onclick=()=>{
+  const s=modal('問'+item.number+'　図','');
+  const frame=el('div','','large-plate');
+  const zoom=el('button','さらに拡大');
+  const copy=pic.cloneNode();
+  zoom.onclick=copy.onclick=()=>{zoom.textContent=frame.classList.toggle('wide')?'全体を表示':'さらに拡大'};
+  frame.append(copy);s.append(zoom,frame);
+ };
+ return btn;
+}
+async function paperPNG(item,img){
+ await img.decode();
+ const canvas=el('canvas','');
+ canvas.width=1080;
+ const ctx=canvas.getContext('2d');
+ const font='30px -apple-system, system-ui, sans-serif';
+ ctx.font=font;
+ const lines=[];
+ for(const line of paperText(item).split('\n')){
+  let buf='';
+  for(const c of line){
+   if(ctx.measureText(buf+c).width>980){lines.push(buf);buf=''}
+   buf+=c;
+  }
+  lines.push(buf);
+ }
+ const h=Math.round(960*img.naturalHeight/img.naturalWidth);
+ canvas.height=h+lines.length*51+140;
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.font=font;ctx.fillStyle='#1c1c1e';
+ lines.forEach((line,i)=>ctx.fillText(line,50,70+i*51));
+ ctx.drawImage(img,60,80+lines.length*51,960,h);
+ return new Promise((ok,fail)=>canvas.toBlob(blob=>blob?ok(blob):fail(),'image/png'));
+}
+function paperTools(item,a){
+ const tools=el('div','','tools paper-tools');
+ const source=el('button','原本を確認','expand'),copy=el('button','ChatGPT用にコピー','copy');
+ const note=el('small','');note.setAttribute('role','status');
+ source.onclick=()=>$('#book').click();
+ copy.onclick=async()=>{
+  const text=paperText(item),img=a.querySelector('.plate img');
+  try{
+   if(img)await navigator.clipboard.write([new ClipboardItem({'image/png':paperPNG(item,img),'text/plain':new Blob([text],{type:'text/plain'})})]);
+   else await navigator.clipboard.writeText(text);
+   note.textContent='コピーしました';
+  }catch{
+   const s=modal('問題をコピー','本文を選択してコピーしてください。');
+   const field=el('textarea','');field.rows=10;field.value=text;field.readOnly=true;s.append(field);
+   if(img){const pic=el('img','');pic.src=URL.createObjectURL(await paperPNG(item,img));s.append(pic);
+    $('dialog').addEventListener('close',()=>URL.revokeObjectURL(pic.src),{once:true})}
+   field.select();
+  }
+ };
+ tools.append(source,copy,note);a.append(tools);
+}
+function paperPrompt(a,item){
+ const t=item.print;
+ const crumb=el('div','','bookline');
+ crumb.append(el('span','問 '+item.number),el('b','教科書 p.'+item.page),el('small',item.subject+'　›　'+item.title));
+ a.replaceChildren(crumb);
+ if(t.body){
+  const body=el('div','','reading');
+  for(const line of t.body.split('\n')){
+   const p=el('p','');
+   const match=line.match(/^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+|[アイウエオカキクケコ]|[P-Z])(?:[.．、：:　]|\s+)(.+)$/u);
+   if(match){
+    p.className='given';p.append(el('b',match[1]));
+    const rest=el('span','');richText(rest,match[2]);p.append(rest);
+   }else richText(p,line);
+   body.append(p);
+  }
+  a.append(body);
+ }
+ if(t.table?.length)a.append(paperTable(t.table));
+ if(t.svg)a.append(paperFigure(item));
+ const ask=el('h1','');richText(ask,t.ask);a.append(ask);
+ if(t.note)a.append(el('small',t.note,'source-note'));
+ paperTools(item,a);
 }
