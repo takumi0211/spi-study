@@ -75,6 +75,17 @@ function lessonPanel(data){
  const panel=el('section','','lesson');
  const prev=el('button','←'),play=el('button','▶ 再生'),next=el('button','→');
  const text=el('p',''),art=el('div','','drawing'),count=el('small','');
+ prev.setAttribute('aria-label','前の手順');
+ next.setAttribute('aria-label','次の手順');
+ let start;
+ art.addEventListener('touchstart',e=>{start=e.touches.length===1?e.touches[0]:null},{passive:true});
+ art.addEventListener('touchcancel',()=>{start=null});
+ art.addEventListener('touchend',e=>{
+  if(!start||e.touches.length)return;
+  const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+  start=null;
+  if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy))(dx<0?next:prev).click();
+ },{passive:true});
  let i=0,timer;
  const stop=()=>{clearInterval(timer);timer=null;play.textContent='▶ 再生'};
  const draw=()=>{
@@ -82,7 +93,7 @@ function lessonPanel(data){
   art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 368 224">'+svg+'</svg>';
   text.textContent=caption;count.textContent=(i+1)+' / '+data.steps.length;
   prev.disabled=!i;next.disabled=i===data.steps.length-1;
-  if(next.disabled)stop();
+  if(next.disabled){stop();play.textContent='↻ もう一度'}
  };
  prev.onclick=()=>{stop();i--;draw()};
  next.onclick=()=>{stop();i++;draw()};
@@ -169,15 +180,18 @@ async function paperPNG(item,img){
 }
 function paperTools(item,a){
  const tools=el('div','','tools paper-tools');
- const source=el('button','原本を確認','expand'),copy=el('button','ChatGPT用にコピー','copy');
+ const source=el('button','教科書 p.'+item.page+'を見る','expand'),copy=el('button','ChatGPT用にコピー','copy');
  const note=el('small','');note.setAttribute('role','status');
+ let restore;
  source.onclick=()=>$('#book').click();
  copy.onclick=async()=>{
   const text=paperText(item),img=a.querySelector('.plate img');
   try{
    if(img)await navigator.clipboard.write([new ClipboardItem({'image/png':paperPNG(item,img),'text/plain':new Blob([text],{type:'text/plain'})})]);
    else await navigator.clipboard.writeText(text);
-   note.textContent='コピーしました';
+   clearTimeout(restore);
+   copy.textContent='コピー済み ✓';
+   restore=setTimeout(()=>{copy.textContent='ChatGPT用にコピー'},2000);
   }catch{
    const s=modal('問題をコピー','本文を選択してコピーしてください。');
    const field=el('textarea','');field.rows=10;field.value=text;field.readOnly=true;s.append(field);
@@ -197,7 +211,7 @@ function paperPrompt(a,item){
   const body=el('div','','reading');
   for(const line of t.body.split('\n')){
    const p=el('p','');
-   const match=line.match(/^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+|[アイウエオカキクケコ]|[P-Z])(?:[.．、：:　]|\s+)(.+)$/u);
+   const match=line.match(/^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+|[アイウエオカキクケコ]|[P-Z])(?:[.．：:　]|\s+)(.+)$/u);
    if(match){
     p.className='given';p.append(el('b',match[1]));
     const rest=el('span','');richText(rest,match[2]);p.append(rest);

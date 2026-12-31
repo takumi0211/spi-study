@@ -62,15 +62,19 @@ $('#again').before(skip);
 const unitKey=i=>i.subject+' / '+i.title;
 const opened=new Set([unitKey(qs[index])]);
 const matched=new Set();
+let toggleEvents;
 let lastSearch='';
 function list(){
  const done=qs.filter(i=>result(i)!=null).length;
- $('#score').textContent='回答 '+done+' / '+qs.length+'　正解 '+qs.filter(result).length;
+ const correct=qs.filter(result).length;
+ $('#score').textContent='回答 '+done+' / '+qs.length;
+ $('header').style.setProperty('--done',100*done/qs.length+'%');
  $('progress').max=qs.length;
  $('progress').value=done;
  $('progress').setAttribute('aria-label','回答済みの問題');
- $('#label').textContent=demo?'自作例題':'教科書演習';
+ $('#label').textContent=(demo?'自作例題':'教科書演習')+'　正解 '+correct;
  const box=$('#list');
+ toggleEvents?.abort();toggleEvents=new AbortController();
  box.replaceChildren();
  document.querySelectorAll('nav button').forEach((b,i)=>{
   b.classList.toggle('active',filter===i);
@@ -92,7 +96,15 @@ function list(){
   const tools=el('div','','outline');
   const collapse=el('button','すべて閉じる');
   const here=el('button','現在の問題へ');
-  collapse.onclick=()=>{groups.clear();box.querySelectorAll('details').forEach(d=>d.open=false)};
+  const updateToggle=()=>{collapse.textContent=box.querySelector('details[open]')?'すべて閉じる':'すべて開く'};
+  collapse.onclick=()=>{
+   const expand=!box.querySelector('details[open]');
+   box.querySelectorAll('details').forEach(d=>d.open=expand);
+   for(const i of items)expand?groups.add(unitKey(i)):groups.delete(unitKey(i));
+   updateToggle();
+  };
+  box.addEventListener('toggle',updateToggle,{capture:true,signal:toggleEvents.signal});
+  queueMicrotask(updateToggle);
   here.onclick=()=>{
    $('input').value='';filter=0;subjectFilter.selectedIndex=0;
    opened.add(unitKey(q));list();locate();
@@ -129,6 +141,7 @@ function list(){
     const status=(state(item).flag?'★':'')+(result(item)==null?'':result(item)?'○':'×');
     b.append(el('i',status||(findLesson(item)?'▶':'')));
     b.title=label;
+    b.setAttribute('aria-label',[item.number,item.page?'教科書'+item.page+'ページ':'',label,state(item).flag?'復習マーク':'',result(item)==null?'未回答':result(item)?'正解':'不正解',findLesson(item)?'図解あり':''].filter(Boolean).join('、'));
     if(item===q)b.setAttribute('aria-current','step');
     b.onclick=()=>{if(n!==index){round=null;show(n)}drawer(false)};
     (demo?box:group).append(b);
@@ -136,12 +149,17 @@ function list(){
   }
  }
  if(!demo&&items.length){const run=el('button','この範囲を解く（'+items.length+'問）','start');run.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};box.prepend(run)}
- if(!items.length)box.append(el('p',filter===2?'間違えた問題と★を付けた問題がここに並びます。':'該当する問題はありません。'));
+ if(!items.length)box.append(el('p',!query&&filter===2?'間違えた問題と★を付けた問題がここに並びます。':'該当する問題はありません。'));
+ if(!items.length){
+  const clear=el('button','条件をリセット');
+  clear.onclick=()=>{$('input').value='';filter=0;subjectFilter.selectedIndex=0;list()};
+  box.append(clear);
+ }
 }
 function clock(){
  $('#timer').textContent=(paused?'▶ ':'Ⅱ ')+time(seconds)+' / '+time(q.seconds||90);
 }
-setInterval(()=>{if(!paused&&!document.hidden&&(!$('dialog').open||$('.magnify'))){seconds++;clock()}},1000);
+setInterval(()=>{if(!paused&&!document.hidden&&!$('aside.open')&&(!$('dialog').open||$('.magnify'))){seconds++;clock()}},1000);
 $('#timer').onclick=()=>{if(!graded){paused=!paused;clock()}};
 function star(){
  $('#flag').textContent=state(q).flag?'★ 復習':'☆ 復習';
@@ -254,7 +272,8 @@ function paint(){
   b.className='option '+(graded&&(q.multi?q.answer.includes(letters[i]):i===q.answer)?'good':chosen?(graded?'bad':'active'):'');
  });
  $('#go').disabled=selected==null;
- $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):'採点する';
+ if(q.multi&&$('.answers>small'))$('.answers>small').textContent='選択肢　·　'+(selected?selected.length+'つ選択'+(graded?'':'中'):'すべて選択');
+ $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):selected==null?'答えを選択':'採点する';
  $('#again').hidden=!graded;
  $('#skip').hidden=graded||(!round&&adjacent(1)==null);
  $('#timer').disabled=graded;
@@ -310,6 +329,12 @@ $('#again').onclick=()=>show(index,true);
 $('#prev').onclick=()=>show(adjacent(-1));
 $('textarea').oninput=e=>{state(q).note=e.target.value;save(['note'])};
 $('input').oninput=list;
+$('input').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing){
+  e.preventDefault();
+  e.target.blur();
+ }
+});
 $('#book').onclick=()=>{
  if(demo)return modal('自作例題','教科書版を開くには、専用のQRコードを読み取ってください。');
  const s=modal('教科書','');
@@ -342,6 +367,8 @@ function locate(){
 }
 function drawer(open){
  $('aside').classList.toggle('open',open);
+ $('main').inert=open;
+ $('header').inert=open;
  $('#menu').setAttribute('aria-expanded',String(open));
  if(open){if(!filter&&!$('input').value)locate();$('#close').focus({preventScroll:true})}
  else if($('#menu').offsetWidth)$('#menu').focus({preventScroll:true});
