@@ -631,3 +631,10 @@ html:is([data-size="1"],[data-size="2"]) #list .unit button:not(.start) div{font
  .typeset .bookline small{word-break:keep-all}
  .typeset .reading.ordering .given.marked>b{background:#cde3ff;color:#104987}
 }
+aside .transfer{width:100%;min-height:44px;margin:0;background:#f2f7ff;color:#1456ab;border:0;font-size:13px}
+aside:has(input:focus) .transfer{display:none}
+.transfer-tools button{display:block;width:100%;min-height:48px;margin:10px 0;color:#125bc1}
+.transfer-tools button:first-child{background:#125bc1;color:white}
+.transfer-tools p{font-size:14px;color:#46576b}
+dialog:has(.transfer-tools){max-width:480px;line-height:1.7}
+@media(max-height:600px){aside.open .transfer{min-height:36px;padding:3px}}

@@ -663,3 +663,91 @@ document.onkeydown=e=>{
  if(/^[1-9]$/.test(e.key))chooseWithKey(Number(e.key)-1);
 };
 show(index);
+
+// Backups contain only this course's learning records. Never copy browser storage wholesale.
+if(!demo){
+ const settings=el('button','学習データの引き継ぎ・設定','transfer');
+ $('aside').append(settings);
+ function cleanRecords(raw){
+  if(!raw||!byId.has(raw.last))throw Error();
+  const data={last:raw.last};
+  if(byId.has(raw.recent))data.recent=raw.recent;
+  const practice=raw.practice;
+  if(practice){
+   const {ids,done}=practice;
+   if(!Array.isArray(ids)||!Array.isArray(done)||!ids.includes(raw.last)||
+      ids.length>qs.length||new Set(ids).size!==ids.length||!ids.every(id=>byId.has(id))||
+      !done.every(id=>ids.includes(id)))throw Error();
+   data.practice={ids,done,revisit:!!practice.revisit};
+  }
+  const anchor=a=>Number.isInteger(a?.i)&&Number.isFinite(a.offset)?{i:a.i,offset:a.offset}:null;
+  for(const item of qs){
+   const entry=raw[item.id];
+   if(!entry)continue;
+   const out={};
+   const check=record=>{
+    const {choice,seconds}=record;
+    if(!Number.isSafeInteger(seconds)||seconds<0)throw Error();
+    if(choice!=null&&!(item.multi?typeof choice==='string'&&/^[A-Z]+$/.test(choice)&&
+       [...choice].every(c=>letters.indexOf(c)<item.options.length):
+       Number.isInteger(choice)&&choice>=0&&choice<item.options.length))throw Error();
+    return {choice,seconds};
+   };
+   if(entry.correct!=null){
+    Object.assign(out,check(entry));
+    if(out.choice==null)throw Error();
+    out.correct=out.choice===item.answer;
+   }
+   if(typeof entry.note==='string')out.note=entry.note;
+   if(typeof entry.flag==='boolean')out.flag=entry.flag;
+   const d=entry.draft;
+   if(d)out.draft={...check(d),position:anchor(d.position),readingAnchor:anchor(d.readingAnchor),marked:Number.isInteger(d.marked)?d.marked:-1};
+   if(Object.keys(out).length)data[item.id]=out;
+  }
+  return data;
+ }
+ settings.onclick=()=>{
+  remember();
+  const panel=modal('学習データの引き継ぎ','今の端末でファイルを保存し、新しい端末で教科書版を開いて読み込んでください。メモを含むので、自分だけが使える場所に保存してください。');
+  const group=el('div','','transfer-tools');
+  const download=el('button','学習データを保存'),upload=el('button','ファイルから引き継ぐ');
+  const input=el('input',''),report=el('p','');
+  input.type='file';input.accept='.json,application/json';input.hidden=true;
+  report.setAttribute('role','status');
+  download.onclick=()=>{
+   try{
+    const records=cleanRecords(JSON.parse(localStorage.getItem(key)));
+    const file=new Blob([JSON.stringify({format:'spi-progress-v1',course:course.id,records})],{type:'application/json'});
+    const link=el('a','');
+    link.href=URL.createObjectURL(file);
+    link.download='SPI-'+new Date().toISOString().slice(0,10)+'.json';
+    group.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    report.textContent='保存先を確認してください。教材の鍵と写真は含まれません。';
+   }catch{report.textContent='保存できませんでした。ブラウザの保存設定を確認してください。'}
+  };
+  upload.onclick=()=>input.click();
+  input.onchange=async()=>{
+   const file=input.files[0];if(!file)return;
+   input.value='';
+   try{
+    const backup=JSON.parse(await file.text());
+    if(backup.format!=='spi-progress-v1'||backup.course!==course.id)throw Error();
+    const records=cleanRecords(backup.records);
+    const count=qs.filter(item=>records[item.id]?.correct!=null).length;
+    if(!panel.contains(group)||!$('dialog').open)return;
+    if(!confirm('回答済み '+count+'問のデータを読み込みます。この端末のSPI履歴・メモ・途中の解答は置き換わります。続けますか？'))return;
+    localStorage.setItem(key,JSON.stringify(records));
+    graded=true; // Do not let pagehide save the old draft over the imported one.
+    history.replaceState(null,'','#'+records.last);
+    location.reload();
+   }catch{report.textContent='読み込めませんでした。SPIの学習データと端末の空き容量を確認してください。'}
+  };
+  group.append(download,upload,input,report);
+  if(window.forgetBook){
+   const forget=el('button','この端末の鍵を削除');
+   forget.onclick=window.forgetBook;group.append(forget);
+  }
+  panel.append(group);
+ };
+}

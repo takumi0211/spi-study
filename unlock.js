@@ -86,29 +86,20 @@
     };
     window.course = course;
   } catch {
-    article.textContent = '教材を開けませんでした。通信環境と専用リンクを確認し、QRコードを読み直してください。';
+    article.textContent = '教材を開けませんでした。通信環境を確認して、専用リンクから開き直してください。';
     article.append(document.createElement('br'), button('鍵を削除して例題へ', forget));
     return;
   }
+  // Only remember an invitation after the textbook has opened successfully.
   store('sessionStorage', token);
-  const controls = document.createElement('div');
-  controls.style.cssText = 'display:grid;gap:8px;margin-top:6px';
-  if (stored('localStorage') !== token) {
-    const save = button('この端末に鍵を保存', () => {
-      if (!confirm('自分専用の端末でのみ保存してください。このブラウザでは次回から自動で教材を開きます。')) return;
-      if (store('localStorage', token)) save.remove();
-      else alert('鍵を保存できませんでした。次回も専用リンクをお使いください。');
-    });
-    controls.append(save);
+  const remembered = stored('localStorage') === token || store('localStorage', token);
+  if (!remembered) {
+    const notice = document.createElement('p');
+    notice.textContent = 'このブラウザには保存できません。次回も専用リンクから開いてください。';
+    document.querySelector('main').prepend(notice);
   }
-  controls.append(button('鍵を削除して例題へ', () => {
+  window.forgetBook = () => {
     if (confirm('この端末の鍵を削除します。履歴とメモは残ります。次回は専用リンクが必要です。')) forget();
-  }));
-  const settings = document.createElement('details');
-  settings.className = 'key-settings';
-  const label = document.createElement('summary');
-  label.textContent = 'この端末の鍵を管理';
-  settings.append(label, controls);
-  document.querySelector('aside').append(settings);
+  };
   loadApp();
 })();
