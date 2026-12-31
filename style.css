@@ -531,3 +531,17 @@ html:is([data-size="1"],[data-size="2"]) #list .unit button:not(.start) div{font
 @media(max-width:350px){:root{--choice-size:15px}.index-head #label{font-size:14px}}
 
 @media(min-width:761px) and (min-height:501px){html:is([data-size="1"],[data-size="2"]) .lesson-focus .lesson>p{font-size:calc(clamp(15px,2.4vw,19px) + var(--extra))}}
+
+.motion{background:white;border-radius:15px;padding:14px;margin:14px auto 0;color:#193454;scroll-margin-top:112px}
+.motion h3{font-size:17px;line-height:1.5;color:#144986;margin:0}
+.motion-art svg{width:100%;max-width:460px;display:block;margin:8px auto;background:#f5f9ff;border-radius:12px;font:650 16px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.motion-bar,.motion-stops{display:flex;gap:6px;align-items:center}
+.motion button{min-height:44px;margin:0;padding:0 8px;font-size:14px;white-space:nowrap;border:0;color:#174c85;background:#ecf4fe}
+.motion-bar button{background:#125bc1;color:white;min-width:68px}
+.motion-bar input{flex:1;min-width:0;width:100%;height:44px;margin:0;accent-color:#125bc1;cursor:pointer;touch-action:pan-y}
+.motion-bar output{font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;min-width:68px;text-align:right}
+.motion-stops{margin-top:8px}
+.motion-stops button{flex:1;padding:0 2px}
+.motion-stops button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #125bc1;background:white}
+.motion p{font-size:calc(16px + var(--extra,0px));line-height:1.7;margin:10px 0 0;min-height:5.1em;text-wrap:pretty}
+@media(max-width:420px){.motion{padding:10px 6px}.motion-stops{gap:3px}.motion-stops button{font-size:13px}}

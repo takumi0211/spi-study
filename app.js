@@ -432,7 +432,9 @@ function paint(){
    head.append(summary,explain,diagram);
    const move=target=>target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
    explain.onclick=()=>move(f);
-   diagram.onclick=()=>move(figure);
+   const motion=lesson.motion?motionPanel(lesson.motion):null;
+   diagram.onclick=()=>move(motion||figure);
+   if(motion)f.append(motion);
    f.append(figure);
   }
   if(q.source)f.append(answerPhoto(q));

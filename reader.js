@@ -460,3 +460,57 @@ function paperPrompt(a,item){
  const ask=el('h1','');richText(ask,t.ask);a.append(ask);
 
 }
+
+// A timeline is precomputed with the lesson, with one sample per displayed unit.
+function motionPanel(data){
+ const panel=el('section','','motion');
+ const title=el('h3',data.title),art=el('div','','motion-art');
+ const bar=el('div','','motion-bar'),play=el('button','▶ 再生');
+ const range=el('input'),note=el('p'),time=el('output');
+ const stops=el('div','','motion-stops');
+ art.innerHTML=data.svg;
+ const tracks=data.tracks.map(([key,attr,values])=>[art.querySelector('[data-k="'+key+'"]'),attr,values]);
+ const end=data.times.length-1;
+ range.type='range';range.min=0;range.max=end;range.step=1;
+ range.setAttribute('aria-label',data.title+'の時間');
+ const buttons=data.stops.map(([at,name])=>{
+  const b=el('button',name);
+  b.onclick=()=>{pause();showTime(at)};
+  stops.append(b);return b;
+ });
+ let tick=0,frame=0;
+ function showTime(value){
+  tick=value;
+  const n=Math.floor(value),a=Math.floor(value),b=Math.ceil(value);
+  range.value=n;time.textContent=data.times[n];
+  range.setAttribute('aria-valuetext',time.textContent);
+  for(const [node,attr,values] of tracks){
+   if(attr==='text')node.textContent=values[n];
+   else node.setAttribute(attr,values[a]+(values[b]-values[a])*(value-a));
+  }
+  const phase=data.stops.findLastIndex(([at])=>n>=at);
+  note.textContent=data.stops[phase][2];
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',i===phase));
+ }
+ function pause(){
+  cancelAnimationFrame(frame);frame=0;
+  play.textContent=tick===end?'↻ 再生':'▶ 再生';
+ }
+ play.onclick=()=>{
+  if(frame)return pause();
+  if(tick===end)showTime(0);
+  const start=performance.now(),from=tick;
+  play.textContent='Ⅱ 停止';
+  function update(now){
+   if(!panel.isConnected||document.hidden||$('dialog[open]')||$('aside.open'))return pause();
+   showTime(Math.min(end,from+end*Math.max(0,now-start)/10000));
+   if(tick===end)pause();
+   else frame=requestAnimationFrame(update);
+  }
+  frame=requestAnimationFrame(update);
+ };
+ range.onpointerdown=pause;
+ range.oninput=()=>{showTime(+range.value);pause()};
+ bar.append(play,range,time);panel.append(title,art,bar,stops,note);
+ showTime(0);return panel;
+}
