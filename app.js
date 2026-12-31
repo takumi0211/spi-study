@@ -69,6 +69,15 @@ $('aside').append(resume);
 const recent=el('button','','recent');
 recent.hidden=true;
 resume.after(recent);
+const matching=el('div','','matching');
+const practiceMatches=el('button',''),resetFilters=el('button','条件を解除');
+matching.hidden=true;
+matching.append(practiceMatches,resetFilters);
+recent.after(matching);
+resetFilters.onclick=()=>{
+ $('aside input').value='';filter=0;subjectFilter.selectedIndex=0;
+ opened.add(unitKey(q));list();locate();$('#close').focus({preventScroll:true});
+};
 recent.onclick=()=>{
  const n=byId.get(db.recent);
  if(n==null)return;
@@ -162,11 +171,15 @@ function list(){
   b.classList.toggle('active',filter===i);
   b.onclick=()=>{filter=i;list();if(!filter&&!$('input').value)locate()};
  });
- const query=$('input').value.trim().toLowerCase();
- const pageMatch=query.normalize('NFKC').match(/^(?:p\.?\s*|ページ\s*)(\d+)$|^(\d+)\s*(?:頁|ページ)$/);
- const items=qs.filter(i=>(!subjectFilter.selectedIndex||demo||i.subject===subjectFilter.value)&&(pageMatch?i.page===Number(pageMatch[1]||pageMatch[2]):[i.subject,i.title,i.question,i.passage,i.page,i.number,i.topic,i.print?.body,i.print?.ask,...i.options].join(' ').toLowerCase().includes(query))
+ const query=$('input').value.trim().normalize('NFKC').toLowerCase();
+ const pageMatch=query.match(/^(?:p\.?\s*|ページ\s*)(\d+)$|^(\d+)\s*(?:頁|ページ)$/);
+ const items=qs.filter(i=>(!subjectFilter.selectedIndex||demo||i.subject===subjectFilter.value)&&(pageMatch?i.page===Number(pageMatch[1]||pageMatch[2]):[i.subject,i.title,i.question,i.passage,i.page,i.number,i.topic,i.print?.body,i.print?.ask,...i.options].join(' ').normalize('NFKC').toLowerCase().includes(query))
    && (!filter||(filter===1?result(i)==null:state(i).flag||result(i)===false)));
  const searching=!!query||filter!==0;
+ matching.hidden=demo||(!searching&&!subjectFilter.selectedIndex)||(!items.length&&filter===2&&!query&&!subjectFilter.selectedIndex);
+ practiceMatches.disabled=!items.length;
+ practiceMatches.textContent=!items.length?'該当なし':filter===2?'苦手を復習（'+items.length+'問）':items.length+'問を解く';
+ practiceMatches.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};
  const signature=[query,filter,subjectFilter.value].join('|');
  if(lastSearch!==signature){
   lastSearch=signature;matched.clear();
@@ -267,7 +280,9 @@ function list(){
  }
 }
 function clock(){
- $('#timer').textContent=(paused?'▶ ':'Ⅱ ')+time(seconds)+' / '+time(q.seconds||90);
+ $('#timer').classList.toggle('paused',paused&&!graded);
+ $('#timer').disabled=graded;
+ $('#timer').textContent=(graded?'':paused?'▶ ':'Ⅱ ')+time(seconds)+' / '+time(q.seconds||90);
 }
 setInterval(()=>{if(!paused&&!document.hidden&&!$('aside.open')&&(!$('dialog').open||$('.magnify'))){seconds++;clock()}},1000);
 $('#timer').onclick=()=>{if(!graded){paused=!paused;clock();paint();remember()}};
@@ -278,7 +293,10 @@ function star(){
  $('#flag').setAttribute('aria-pressed',String(marked));
  const pin=$('.review-line button');
  if(pin){
-  pin.textContent=marked?'★ 復習に追加済み':'☆ 復習に残す';
+  if(result(q)){
+   pin.previousElementSibling.textContent=marked?'復習中の問題':'復習から外しました';
+   pin.textContent=marked?'★ 復習から外す':'元に戻す';
+  }else pin.textContent=marked?'★ 復習に追加済み':'☆ 復習に残す';
   pin.setAttribute('aria-pressed',String(marked));
  }
 }
@@ -395,6 +413,9 @@ function paint(){
   const chosen=q.multi?selected?.includes(letters[i]):i===selected;
   b.setAttribute('aria-pressed',String(!!chosen));
   b.className='option '+(graded&&(q.multi?q.answer.includes(letters[i]):i===q.answer)?'good':chosen?(graded?'bad':'active'):'');
+  if(graded&&q.print&&(chosen||b.classList.contains('good'))){
+   b.dataset.mark=chosen?(b.classList.contains('good')?'選択・正解':'あなたの答え'):q.multi?'選び忘れ':'正解';
+  }else delete b.dataset.mark;
  });
  const picked=selected==null?'':q.multi?selected:letters[selected];
  const compact=picked.length>3?picked.length+'つ':[...picked].join('・');
@@ -405,31 +426,35 @@ function paint(){
  if(!graded&&!waiting&&picked)$('#go').setAttribute('aria-label',[...picked].join('、')+'を採点');
  if(graded||waiting)jump.hidden=true;
  scheduleJump();
- if(q.multi&&$('.answers>small'))$('.answers>small').textContent='選択肢　·　'+(selected?selected.length+'つ選択'+(graded?'':'中'):'すべて選択');
+ if(q.multi&&$('.answers>small'))$('.answers>small').textContent='複数選択　·　'+(selected?selected.length+'つ選択'+(graded?'済み':'中'):'すべて選択');
  $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):waiting?'▶ 再開 '+time(seconds):picked?compact+'を採点':'答えを選択';
  $('#again').hidden=!graded;
  $('#skip').hidden=graded||(!round&&adjacent(1)==null);
- $('#timer').disabled=graded;
+ clock();
  const f=$('.feedback');
  f.setAttribute('aria-live','polite');
  if(graded){
-  f.className='feedback '+(selected===q.answer?'good':'bad');
-  f.replaceChildren(el('b',(selected===q.answer?'正解':'不正解')+'　答え '+(q.multi?q.answer:letters[q.answer])+'　'+time(seconds)),el('p',q.why),el('small',demo?'':q.verified?'別冊と正解照合済み':'AIによる解答・解説'));
-  if(selected!==q.answer){
+  const correct=selected===q.answer;
+  f.className='feedback '+(correct?'good':'bad');
+  const head=el('div','','solution-nav');
+  const summary=el('b',correct?'✓ 正解':'× 不正解');
+  const answer=q.multi?q.answer:letters[q.answer];
+  summary.append(el('span','答え '+answer+(correct?'':'　選択 '+picked)));
+  head.append(summary);
+  const source=demo?'':q.verified?'別冊と正解照合済み':'AIによる解答・解説';
+  f.replaceChildren(head,el('p',q.why),el('small',[source,time(seconds)].filter(Boolean).join('　')));
+  if(!correct||state(q).flag){
    const row=el('div','','review-line');
    const pin=el('button','');
    pin.onclick=()=>$('#flag').click();
-   row.append(el('span','あなたの答え '+picked),pin);
-   f.firstChild.after(row);star();
+   row.append(el('span',''),pin);
+   f.append(row);star();
   }
   const lesson=findLesson(q);
   if(lesson){
    const figure=lessonPanel(lesson);
-   const head=el('div','','solution-nav');
-   const summary=f.firstChild;
    const explain=el('button','解説'),diagram=el('button','図解');
-   summary.before(head);
-   head.append(summary,explain,diagram);
+   head.append(explain,diagram);
    const move=target=>target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
    explain.onclick=()=>move(f);
    const motion=lesson.motion?motionPanel(lesson.motion):null;
@@ -450,6 +475,18 @@ function paint(){
 function modal(title,desc){
  const s=$('dialog section');s.replaceChildren(el('h2',title),el('p',desc));$('dialog').showModal();return s;
 }
+// Ignore a second touch on the same spot if the exercise just changed.
+let tapGuard=null;
+document.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('.actions'))tapGuard=null;
+},true);
+$('.actions').addEventListener('click',e=>{
+ if(e.pointerType!=='touch'||!e.target.closest('#go,#prev,#skip,#again'))return;
+ if(tapGuard&&e.timeStamp-tapGuard.time<450&&Math.hypot(e.clientX-tapGuard.x,e.clientY-tapGuard.y)<32){
+  e.stopPropagation();return;
+ }
+ tapGuard=e.target.id==='go'&&!graded?null:{time:e.timeStamp,x:e.clientX,y:e.clientY};
+},true);
 $('#go').onclick=e=>{
  if(paused&&!graded){paused=false;clock();paint();return}
  if(graded&&e.isTrusted&&performance.now()<advanceAfter)return;

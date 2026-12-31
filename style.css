@@ -545,3 +545,62 @@ html:is([data-size="1"],[data-size="2"]) #list .unit button:not(.start) div{font
 .motion-stops button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #125bc1;background:white}
 .motion p{font-size:calc(16px + var(--extra,0px));line-height:1.7;margin:10px 0 0;min-height:5.1em;text-wrap:pretty}
 @media(max-width:420px){.motion{padding:10px 6px}.motion-stops{gap:3px}.motion-stops button{font-size:13px}}
+
+/* Keep the question, result and playback controls distinct. */
+.matching{display:none}
+.table-scroll tr:not(:first-child){cursor:pointer}
+.table-scroll tr.mark td{background:#e8f2ff}
+.table-scroll tr.mark th:first-child{background:#d6e8ff;color:#174f91;box-shadow:inset 3px 0 #1666cf,1px 0 #d5e1f0}
+.solution-nav b span{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.feedback .review-line span:empty{display:none}
+.feedback .review-line span:empty+button{flex:1}
+.motion button.motion-play{flex:none;min-width:44px;width:44px;color:#fff;background:#125bc1;font-size:17px}
+.motion-bar output{min-width:54px}
+.motion-stops button{white-space:normal;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.motion h3{text-wrap:balance}
+.pad.written .option[data-mark]{position:relative;overflow:visible;padding-block:14px}
+.pad.written .option[data-mark]::before{content:attr(data-mark);position:absolute;top:-8px;right:10px;padding:0 6px;background:var(--tone);color:white;border-radius:6px;line-height:18px;font-size:11px;font-weight:700}
+.pad.written .option[data-mark="選び忘れ"]::before{background:white;color:var(--tone);box-shadow:inset 0 0 0 1px currentColor}
+@media(max-width:760px){
+ main:has(.typeset){padding-top:4px}
+ main article.typeset{margin-top:4px}
+ main:has(.typeset) .top #num{font-size:13px;font-weight:550;color:#536176}
+ main:has(.typeset) .top :is(#timer,#flag:not(.active)){background:transparent;border-color:transparent;color:#455970}
+ main:has(.typeset) .top #timer.paused{background:#e8f2ff;color:#005cbe}
+ .actions #prev{margin-right:6px}
+ aside.open:not(:has(input:focus)) .matching:not([hidden]){display:grid;grid-column:1/-1;grid-row:6;grid-template-columns:minmax(0,1fr) 108px;gap:8px}
+ .matching button{height:48px;border-radius:13px;padding:0 4px;font-size:13px;color:#005cbe;background:white;border:1px solid #c5dcf8}
+ .matching button:first-child{background:var(--blue);color:white;font-size:15px}
+ aside.open:has(.matching:not([hidden])) :is(#resume,.recent,#list>.start,#list>.clear){display:none!important}
+ .typeset .feedback:not(:empty){background:white;box-shadow:inset 0 0 0 1px #dfe6ef}
+ .typeset .feedback.good .solution-nav{background:#e7f8ee}
+ .typeset .feedback.bad .solution-nav{background:#fff1ee}
+ .typeset .solution-nav{min-height:56px}
+ .typeset .solution-nav b{font-size:17px;line-height:1.35}
+ .typeset .solution-nav b span{font-size:13px}
+ .typeset .feedback>p{font-size:16px;margin-top:12px}
+ .typeset .feedback .lesson,.typeset .feedback .motion{margin-inline:-5px;border-top:1px solid #dfebf7;border-radius:0;padding-top:12px;scroll-margin-top:116px}
+ .feedback .lesson:has(.phases){display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:6px;align-items:center}
+ .feedback .lesson:has(.phases)>:is(.lesson-heading,.drawing,p){grid-column:1/-1;margin:0}
+ .feedback .lesson:has(.phases) .drawing{width:100%}
+ .feedback .lesson .phases{margin:0;gap:1px}
+ .feedback .lesson .phases button{padding:0;font-size:clamp(12px,3.5vw,14px);white-space:nowrap}
+ .feedback .lesson:has(.phases) .bar{display:contents}
+ .feedback .lesson:has(.phases) .bar button:not(:nth-child(2)){display:none}
+ .feedback .lesson:has(.phases) .bar button:nth-child(2){grid-area:2/2;height:50px;background:var(--blue);color:white;font-size:12px;white-space:normal;word-break:keep-all}
+ .feedback .lesson:has(.phases)>p{min-height:5.1em}
+}
+@media(max-width:420px){
+ .motion h3{font-size:16px;line-height:1.35}
+ .motion-art svg{margin:4px auto}
+ .motion-stops{margin-top:4px}
+ .motion p{font-size:calc(15px + var(--extra,0px));line-height:1.55;margin-top:6px;min-height:4.65em}
+}
+@media(max-width:760px){
+ main:has(.typeset):has(#notes[hidden]){padding-bottom:0;min-height:calc(100dvh - 56px);display:flex;flex-direction:column}
+ main:has(.typeset):has(#notes[hidden]) .actions{margin-top:auto}
+}
+@media(min-width:1200px){
+ .motion-stops{gap:3px}
+ .motion-stops button:not(.motion-play){font-size:13px;padding-inline:1px}
+}

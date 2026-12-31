@@ -339,6 +339,14 @@ function paperTable(rows){
   });
   table.append(tr);
  }
+ // Highlight one data row without interfering with horizontal scrolling.
+ scroller.addEventListener('click',e=>{
+  const row=e.target.closest('tr:not(:first-child)');
+  if(!row||!window.getSelection().isCollapsed)return;
+  const old=$('.table-scroll tr.mark');
+  old?.classList.remove('mark');
+  if(row!==old)row.classList.add('mark');
+ });
  frame.append(hint,scroller);
  function update(){
   const room=scroller.scrollWidth-scroller.clientWidth;
@@ -470,12 +478,13 @@ function motionPanel(data){
  const stops=el('div','','motion-stops');
  art.innerHTML=data.svg;
  const tracks=data.tracks.map(([key,attr,values])=>[art.querySelector('[data-k="'+key+'"]'),attr,values]);
+ panel.setAttribute('aria-live','off');time.setAttribute('aria-live','off');
  const end=data.times.length-1;
  range.type='range';range.min=0;range.max=end;range.step=1;
  range.setAttribute('aria-label',data.title+'の時間');
  const buttons=data.stops.map(([at,name])=>{
   const b=el('button',name);
-  b.onclick=()=>{pause();showTime(at)};
+  b.onclick=()=>{showTime(at);pause()};
   stops.append(b);return b;
  });
  let tick=0,frame=0;
@@ -494,13 +503,14 @@ function motionPanel(data){
  }
  function pause(){
   cancelAnimationFrame(frame);frame=0;
-  play.textContent=tick===end?'↻ 再生':'▶ 再生';
+  play.textContent=tick===end?'↻':'▶';
+  play.setAttribute('aria-label',tick===end?'最初から再生':'再生');
  }
  play.onclick=()=>{
   if(frame)return pause();
   if(tick===end)showTime(0);
   const start=performance.now(),from=tick;
-  play.textContent='Ⅱ 停止';
+  play.textContent='Ⅱ';play.setAttribute('aria-label','停止');
   function update(now){
    if(!panel.isConnected||document.hidden||$('dialog[open]')||$('aside.open'))return pause();
    showTime(Math.min(end,from+end*Math.max(0,now-start)/10000));
@@ -511,6 +521,9 @@ function motionPanel(data){
  };
  range.onpointerdown=pause;
  range.oninput=()=>{showTime(+range.value);pause()};
- bar.append(play,range,time);panel.append(title,art,bar,stops,note);
- showTime(0);return panel;
+ play.className='motion-play';
+ bar.append(range,time);
+ if(buttons.length>3)bar.prepend(play);else stops.prepend(play);
+ panel.append(title,art,bar,stops,note);
+ showTime(0);pause();return panel;
 }
