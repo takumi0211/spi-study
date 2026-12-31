@@ -181,9 +181,9 @@ function list(){
     if(!demo)number.append(el('small','p.'+item.page));
     b.append(number,el('div',label));
     const status=(state(item).flag?'★':'')+(result(item)==null?'':result(item)?'○':'×');
-    b.append(el('i',status||(findLesson(item)?'▶':'')));
+    b.append(el('i',status));
     b.title=label;
-    b.setAttribute('aria-label',[item.number,item.page?'教科書'+item.page+'ページ':'',label,state(item).flag?'復習マーク':'',result(item)==null?'未回答':result(item)?'正解':'不正解',findLesson(item)?'図解あり':''].filter(Boolean).join('、'));
+    b.setAttribute('aria-label',[item.number,item.page?'教科書'+item.page+'ページ':'',label,state(item).flag?'復習マーク':'',result(item)==null?'未回答':result(item)?'正解':'不正解'].filter(Boolean).join('、'));
     if(item===q)b.setAttribute('aria-current','step');
     b.onclick=()=>{if(n!==index){round=null;show(n)}drawer(false)};
     (demo?box:group).append(b);

@@ -414,3 +414,16 @@ dialog:has(.large-plate){width:min(96vw,1000px)}
 }
 
 #book[hidden],#notes[hidden]{display:none}
+.lesson .phases{display:flex;gap:4px;border-radius:13px;background:#eef3f9;padding:3px;margin:10px 0 5px}
+.lesson .phases button{flex:1;min-width:0;border:0;background:none;color:#435772;font-size:14px;min-height:44px;font-weight:650;padding:4px 0;margin:0;white-space:nowrap}
+.lesson .phases button[aria-pressed=true]{background:#fff;color:#075ec4;box-shadow:0 1px 4px #223b6521}
+.lesson .worked-figure{font-family:system-ui,sans-serif}
+@media(prefers-reduced-motion:no-preference){
+ .worked-figure .amount{transform-box:fill-box;transform-origin:left;animation:growBar .46s ease-out}
+ .worked-figure .connector{stroke-dasharray:1;animation:tracePath .38s ease-out}
+ .worked-figure .focus-tile{animation:focusCell .46s ease-out}
+ @keyframes growBar{from{transform:scaleX(0)}}
+ @keyframes tracePath{from{stroke-dashoffset:1}}
+ @keyframes focusCell{from{fill:#669be6}}
+}
+@media(max-width:360px){.lesson .phases button{font-size:13px}}

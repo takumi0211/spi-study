@@ -71,6 +71,108 @@ function findLesson(item){
  const data=course?.lessons||{};
  return data[item.number]||data[item.number.split('-')[0]];
 }
+// Layout is measured in SVG units. Lesson labels are text nodes, never markup.
+function diagramFrame(type,rows){
+ const node=(tag,attrs={},parent=root)=>{
+  const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
+  parent.append(n);return n;
+ };
+ const root=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ root.setAttribute('viewBox','0 0 360 202');
+ root.setAttribute('role','img');
+ root.setAttribute('aria-label',rows.flat().join('、').replaceAll('*',''));
+ root.classList.add('worked-figure');
+ const ctx=document.createElement('canvas').getContext('2d');
+ const blue='#125bc1',ink='#1c3554',line='#bccde2',pale='#edf4ff';
+ const marked=s=>String(s).startsWith('*');
+ const clean=s=>String(s).replace(/^\*/,'');
+ function box(x,y,w,h,fill,stroke='none',rx=9){
+  return node('rect',{x,y,width:w,height:h,rx,fill,stroke,'stroke-width':1.4});
+ }
+ function label(x,y,value,w,size=19,color=ink,limit=2){
+  const text=clean(value);
+  if(!text)return;
+  ctx.font='650 20px system-ui, sans-serif';
+  const measure=s=>ctx.measureText(s).width/20;
+  const lines=[text];
+  if(limit>1&&measure(text)*15>w&&text.length>2){
+   const chars=Array.from(text);
+   let split=1,best=Infinity;
+   for(let j=1;j<chars.length;j++){
+    const cost=Math.max(measure(chars.slice(0,j).join('')),measure(chars.slice(j).join('')));
+    if(cost<best){best=cost;split=j}
+   }
+   lines.splice(0,1,chars.slice(0,split).join(''),chars.slice(split).join(''));
+  }
+  const fs=Math.min(size,...lines.map(l=>w/measure(l)));
+  lines.forEach((l,i)=>{
+   const t=node('text',{x,y:y+fs*(.35+(i-(lines.length-1)/2)*1.12),'font-size':fs,'font-weight':650,'text-anchor':'middle',fill:color});
+   t.textContent=l;
+  });
+ }
+ function tile(x,y,w,h,value,header=false){
+  const hot=marked(value);
+  const r=box(x,y,w,h,hot?blue:header?pale:'#fff',hot?blue:line,Math.min(9,h/5));
+  if(hot)r.classList.add('focus-tile');
+  label(x+w/2,y+h/2,value,w-8,Math.min(21,h*.52),hot?'white':header?'#30537e':ink);
+ }
+ function arrow(x,y,to,ty){
+  const mid=(x+to)/2;
+  node('path',{d:'M'+x+' '+y+' H'+mid+' V'+ty+' H'+(to-5),stroke:'#6e8fb9','stroke-width':2.2,fill:'none','stroke-linejoin':'round',class:'connector',pathLength:1});
+  node('path',{d:'M'+(to-7)+' '+(ty-5)+' l7 5 -7 5Z',fill:'#6e8fb9'});
+ }
+ if(type==='grid'||type==='flow'){
+  const grid=type==='grid',dy=Math.min(grid?60:65,196/rows.length);
+  const cols=rows[0].length;
+  const weights=Array.from({length:cols},(_,j)=>Math.max(2,...rows.map(r=>Math.min(10,Array.from(clean(r[j]??'')).length))));
+  const total=weights.reduce((a,b)=>a+b,0);
+  rows.forEach((row,i)=>{
+   const y=101+(i-rows.length/2)*dy+2,gap=grid?4:21,space=352-gap*(row.length-1);
+   let x=4;
+   row.forEach((value,j)=>{
+    const w=space*(grid ? .62/cols+.38*weights[j]/total : 1/row.length);
+    tile(x,y,w,dy-4,value,grid&&i===0&&rows.length>1);
+    x+=w;
+    if(!grid&&j<row.length-1)arrow(x+3,y+(dy-4)/2,x+gap-3,y+(dy-4)/2);
+    x+=gap;
+   });
+  });
+ }else if(type==='bars'){
+  const max=Math.max(...rows.map(r=>r[1]))||1;
+  const dy=Math.min(69,196/rows.length);
+  rows.forEach(([name,n,value],i)=>{
+   const y=101+(i-(rows.length-1)/2)*dy,hot=marked(value)||marked(name);
+   label(48,y,name,88,17,hot?blue:ink);
+   box(98,y-11,151,22,'#e9eff7','none',5);
+   if(n>0)box(98,y-11,151*n/max,22,hot?blue:'#83acd8','none',4).classList.add('amount');
+   label(304,y,value,100,19,hot?blue:ink);
+  });
+ }else if(type==='tree'){
+  const [start,...branches]=rows,dy=Math.min(70,196/branches.length);
+  branches.forEach(([a,b],i)=>{
+   const y=101+(i-(branches.length-1)/2)*dy;
+   arrow(86,101,111,y);arrow(202,y,224,y);
+   tile(113,y-dy/2+3,87,dy-6,a);tile(226,y-dy/2+3,130,dy-6,b);
+  });
+  tile(4,76,80,50,start,true);
+ }else if(type==='venn'){
+  box(3,4,354,194,'#fbfdff',line,12);
+  for(const [x,c] of [[137,blue],[223,'#027c71']]){
+   node('circle',{cx:x,cy:103,r:72,fill:c,'fill-opacity':.09,stroke:c,'stroke-width':2});
+  }
+  label(118,20,rows[0],128,16,blue);
+  label(242,20,rows[1],128,16,'#027c71');
+  for(const [x,i,w] of [[109,2,72],[180,3,49],[251,4,72]]){
+   if(marked(rows[i]))box(x-w/2,85,w,36,blue);
+   label(x,103,rows[i],w-4,20,marked(rows[i])?'white':ink,1);
+  }
+  label(266,185,'どちらでもない',104,14);
+  label(334,185,rows[5],40,16,marked(rows[5])?blue:ink,1);
+ }
+ return root;
+}
+
 function lessonPanel(data){
  const panel=el('section','','lesson');
  const prev=el('button','←'),play=el('button','▶ 再生'),next=el('button','→');
@@ -86,11 +188,22 @@ function lessonPanel(data){
   start=null;
   if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy))(dx<0?next:prev).click();
  },{passive:true});
+ const phases=el('div','','phases');
+ if(data.visual){
+  for(const [j,name] of ['条件','考え方','結論'].entries()){
+   const tab=el('button',(j+1)+'  '+name);
+   tab.onclick=()=>{stop();i=j;draw()};
+   phases.append(tab);
+  }
+ }
  let i=0,timer;
  const stop=()=>{clearInterval(timer);timer=null;play.textContent='▶ 再生'};
  const draw=()=>{
-  const [caption,svg]=data.steps[i];
-  art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 368 224">'+svg+'</svg>';
+  const [caption,svg,values]=data.steps[i];
+  if(data.visual){
+   art.replaceChildren(diagramFrame(svg,values));
+   [...phases.children].forEach((tab,j)=>tab.setAttribute('aria-pressed',i===j));
+  }else art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 368 224">'+svg+'</svg>';
   text.textContent=caption;count.textContent=(i+1)+' / '+data.steps.length;
   prev.disabled=!i;next.disabled=i===data.steps.length-1;
   if(next.disabled){stop();play.textContent='↻ もう一度'}
@@ -101,10 +214,15 @@ function lessonPanel(data){
   if(timer)return stop();
   if(next.disabled)i=0;
   draw();play.textContent='Ⅱ 停止';
-  timer=setInterval(()=>{if(!panel.isConnected)return stop();i++;draw()},3600);
+  timer=setInterval(()=>{
+   if(!panel.isConnected||document.hidden||$('dialog').open||$('aside.open'))return stop();
+   i++;draw();
+  },data.visual?5400:3600);
  };
  const bar=el('div','','bar');bar.append(prev,play,next,count);
- panel.append(el('h3',data.title),art,text,bar);draw();return panel;
+ panel.append(el('h3',data.title));
+ if(data.visual)panel.append(phases);
+ panel.append(art,text,bar);draw();return panel;
 }
 // The exercise can be read and graded without fetching the photographed pages.
 function richText(container,text){
