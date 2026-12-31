@@ -55,9 +55,6 @@ if(!demo){
  subjectFilter.hidden=false;
  for(const name of ['全分野',...new Set(qs.map(i=>i.subject))])subjectFilter.add(new Option(name,name));
  subjectFilter.onchange=()=>list();
- const only=el('button','図解とアニメーションのみ','only');only.setAttribute('aria-pressed','false');
- only.onclick=()=>{only.setAttribute('aria-pressed',String(only.classList.toggle('active')));list()};
- subjectFilter.after(only);
 }
 const skip=el('button','後で');
 skip.id='skip';skip.hidden=true;skip.setAttribute('aria-label','この問題を後回しにする');
@@ -81,10 +78,10 @@ function list(){
  });
  const query=$('input').value.trim().toLowerCase();
  const pageMatch=query.normalize('NFKC').match(/^(?:p\.?\s*|ページ\s*)(\d+)$|^(\d+)\s*(?:頁|ページ)$/);
- const items=qs.filter(i=>(demo||!$('.only').classList.contains('active')||findLesson(i))&&(!subjectFilter.selectedIndex||demo||i.subject===subjectFilter.value)&&(pageMatch?i.page===Number(pageMatch[1]||pageMatch[2]):[i.subject,i.title,i.question,i.passage,i.page,i.number,i.topic,i.print?.body,i.print?.ask,...i.options].join(' ').toLowerCase().includes(query))
+ const items=qs.filter(i=>(!subjectFilter.selectedIndex||demo||i.subject===subjectFilter.value)&&(pageMatch?i.page===Number(pageMatch[1]||pageMatch[2]):[i.subject,i.title,i.question,i.passage,i.page,i.number,i.topic,i.print?.body,i.print?.ask,...i.options].join(' ').toLowerCase().includes(query))
    && (!filter||(filter===1?result(i)==null:state(i).flag||result(i)===false)));
- const searching=!!query||filter!==0||$('.only')?.classList.contains('active');
- const signature=[query,filter,subjectFilter.value,$('.only')?.classList.contains('active')].join('|');
+ const searching=!!query||filter!==0;
+ const signature=[query,filter,subjectFilter.value].join('|');
  if(lastSearch!==signature){
   lastSearch=signature;matched.clear();
   if(searching)items.forEach(i=>matched.add(unitKey(i)));
@@ -98,7 +95,6 @@ function list(){
   collapse.onclick=()=>{groups.clear();box.querySelectorAll('details').forEach(d=>d.open=false)};
   here.onclick=()=>{
    $('input').value='';filter=0;subjectFilter.selectedIndex=0;
-   $('.only').classList.remove('active');$('.only').setAttribute('aria-pressed','false');
    opened.add(unitKey(q));list();locate();
   };
   tools.append(here,collapse);box.append(tools);

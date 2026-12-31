@@ -88,14 +88,13 @@ aside{overscroll-behavior:contain}
 .drawing{max-width:540px;margin:8px auto}
 .drawing svg{display:block;width:100%}
 .lesson p{font-size:15px;line-height:1.65;min-height:3.3em}
-.only{width:100%;margin-top:8px}
 #list button{text-align:left}
 @media(max-width:420px){.tools button{font-size:12px;padding:7px}.feedback:not(:empty){padding:10px}.lesson{padding:7px}#score{font-size:11px}}
 
 /* 教科書の目次 */
 aside{display:flex;flex-direction:column;padding:16px;gap:8px;overflow:hidden}
 aside>*{flex-shrink:0}
-aside progress,aside nav,aside #subject,aside .only,aside h2{margin:0}
+aside progress,aside nav,aside #subject,aside h2{margin:0}
 aside progress{height:5px}
 aside h2{line-height:36px}
 #list{flex:1 1 auto;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-height:90px}
@@ -171,7 +170,7 @@ dialog:has(.magnify){width:min(98vw,1100px);padding:16px}
  .prompt{position:static}
  .answers .option{min-width:0}
 }
-@media(max-height:730px){aside{gap:4px;padding-block:8px}aside .only,aside #subject,aside input{padding-block:6px}}
+@media(max-height:730px){aside{gap:4px;padding-block:8px}aside #subject,aside input{padding-block:6px}}
 
 @media(max-width:760px) and (max-height:620px){#close{position:fixed;z-index:3;box-shadow:0 1px 5px #152a481a}}
 /* Book mode uses the same paper, ink and selection palette as TG-WEB. */
