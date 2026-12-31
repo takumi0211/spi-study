@@ -204,7 +204,7 @@ function paperTools(item,a){
  let restore;
  source.onclick=()=>$('#book').click();
  copy.onclick=async()=>{
-  const text=paperText(item),img=a.querySelector('.plate img');
+  const text=paperText(item),img=a.closest('article').querySelector('.plate img');
   try{
    if(img)await navigator.clipboard.write([new ClipboardItem({'image/png':paperPNG(item,img),'text/plain':new Blob([text],{type:'text/plain'})})]);
    else await navigator.clipboard.writeText(text);
@@ -242,6 +242,5 @@ function paperPrompt(a,item){
  if(t.table?.length)a.append(paperTable(t.table));
  if(t.svg)a.append(paperFigure(item));
  const ask=el('h1','');richText(ask,t.ask);a.append(ask);
- if(t.note)a.append(el('small',t.note,'source-note'));
- paperTools(item,a);
+
 }

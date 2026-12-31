@@ -8,7 +8,7 @@
 <script defer src="reader.js"></script>
 <script defer src="unlock.js"></script></head>
 <body>
-<header><button id="menu" aria-label="目次を開く">☰</button><b>SPI <span>演習ノート</span></b><div id="score"></div><button id="book">教科書</button></header>
+<header><button id="menu" aria-label="目次を開く">☰</button><b>SPI <span>演習ノート</span></b><div id="score"></div><button id="book" hidden>教科書</button></header>
 <aside><button id="close">閉じる</button><h2 id="label"></h2><progress value="0" max="6"></progress>
 <input type="search" enterkeyhint="search" placeholder="本文・問番号・ページ（p.48）" aria-label="検索">
 <nav><button>すべて</button><button>未回答</button><button>復習</button></nav>
@@ -17,7 +17,7 @@
 <div class="top"><span id="num"></span><button id="timer" aria-label="タイマーを一時停止または再開"></button><button id="flag"></button></div>
 <article></article>
 <div class="actions"><button id="prev">← 前へ</button><button id="again">解き直す</button><button id="go"></button></div>
-<details id="notes"><summary>自分のメモ</summary><textarea rows="4" aria-label="メモ" placeholder="気づいたことや解き方を記録"></textarea><small>このブラウザに保存されます</small></details>
+<details id="notes" hidden><summary>自分のメモ</summary><textarea rows="4" aria-label="メモ" placeholder="気づいたことや解き方を記録"></textarea><small>このブラウザに保存されます</small></details>
 </main>
 <dialog><form method="dialog"><button>閉じる</button></form><section></section></dialog>
 </body></html>

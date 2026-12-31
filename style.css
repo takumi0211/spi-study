@@ -302,8 +302,8 @@ dialog:has(.large-plate){width:min(96vw,1000px)}
  .typeset .prompt h1{margin:12px 0 0;font-size:17px;line-height:1.6;letter-spacing:0;line-break:strict;text-wrap:pretty}
  .typeset .prompt .reading+h1{margin-top:14px;padding-top:14px}
  .typeset .prompt :is(.table-scroll,.plate){margin:12px 0}
- .typeset .prompt .paper-tools{gap:8px;margin:12px 0 0}
- .typeset .prompt .paper-tools button{min-height:44px;padding:8px 11px}
+ .typeset .feedback .paper-tools{gap:8px;margin:12px 0 0}
+ .typeset .feedback .paper-tools button{min-height:44px;padding:8px 11px}
 }
 @media(max-width:760px){
  .plate{margin:14px 0;padding:10px 4px 34px;border-color:#d5e1f0;border-radius:14px;scroll-margin:72px 0 96px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -374,8 +374,8 @@ dialog:has(.large-plate){width:min(96vw,1000px)}
 }
 @media(max-width:760px){
 
- .typeset .prompt .paper-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
- .typeset .prompt .paper-tools button{padding:8px 4px;font-size:clamp(12px,3.6vw,13px)}
+ .typeset .feedback .paper-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .typeset .feedback .paper-tools button{padding:8px 4px;font-size:clamp(12px,3.6vw,13px)}
 }
 #resume,#jump{display:none}
 .review-line{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;line-height:1.5}
@@ -412,3 +412,5 @@ dialog:has(.large-plate){width:min(96vw,1000px)}
  .table-scroll:has(.table-title){display:grid}
  .table-scroll .table-title{justify-self:start}
 }
+
+#book[hidden],#notes[hidden]{display:none}

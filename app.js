@@ -316,14 +316,11 @@ function show(n,retry=false,reset=[]){
   };
   (q.rect?pad:a).append(b);
  });
- if(q.hint){
-  const hint=el('details','');
-  hint.append(el('summary','ヒント'),el('p',q.hint));a.append(hint);
- }
  (q.rect?answers:a).append(el('div','','feedback'));
  star();clock();list();paint();locate();window.scrollTo(0,0);
 }
 function paint(){
+ $('#book').hidden=$('#notes').hidden=!graded;
  document.querySelectorAll('.option').forEach((b,i)=>{
   b.disabled=graded;
   const chosen=q.multi?selected?.includes(letters[i]):i===selected;
@@ -359,6 +356,13 @@ function paint(){
   const lesson=findLesson(q);
   if(lesson)f.append(lessonPanel(lesson));
   if(q.source)f.append(answerPhoto(q));
+  if(q.print){
+   if(q.print.note)f.append(el('small',q.print.note,'source-note'));
+   paperTools(q,f);
+  }else if(q.hint){
+   const hint=el('details','');
+   hint.append(el('summary','ヒント'),el('p',q.hint));f.append(hint);
+  }
  }
 }
 function modal(title,desc){
