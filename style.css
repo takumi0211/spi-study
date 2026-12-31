@@ -616,3 +616,82 @@ html:is([data-size="1"],[data-size="2"]) #list .unit button:not(.start) div{font
  .typeset .bookline small{word-break:keep-all}
  .typeset .reading.ordering .given.marked>b{background:#cde3ff;color:#104987}
 }
+
+/* A single reading surface. */
+body:has(.typeset){background:#fff;color:#172337}
+article.typeset :is(.prompt,.answers){box-shadow:none;border:0;border-radius:0}
+.typeset .answers:not(.multiple)>small,.reading[data-hint]::after{display:none}
+.typeset .reading .given>b{background:none;color:#42628b}
+.typeset .prompt h1{font-weight:700}
+.typeset .reading+h1{border-top:0;padding-top:0}
+.typeset .pad.written{gap:0;margin-top:0;border-top:1px solid #e5eaf0}
+.typeset .pad.written .option{border:0;border-bottom:1px solid #e5eaf0;box-shadow:none;border-radius:0;padding:12px 6px;min-height:54px;gap:12px}
+.typeset .pad.written .option:not(.active,.good,.bad) strong{background:transparent;color:#617089}
+.typeset .pad.written .option strong{border-radius:50%;min-width:28px;height:28px}
+.typeset .pad.written .option[data-mark]{padding-block:16px}
+.typeset .pad.written .option[data-mark]:before{top:0;font-size:10px;line-height:15px;border-radius:0 0 4px 4px}
+.typeset .pad.written .option[data-mark="選び忘れ"]:before{box-shadow:none}
+.typeset .feedback:not(:empty){background:#fff;box-shadow:none;border:0;padding:0;margin:20px 0 0}
+.typeset .feedback .solution-nav{position:static;background:white;margin:0;padding:0;min-height:0}
+.typeset .feedback .solution-nav b{font-size:19px}
+.typeset .feedback .solution-nav b span{display:inline;margin-left:12px;font-size:14px}
+.typeset .feedback>small:not(.source-note){display:none}
+.typeset .feedback .review-line button{border:0;background:none;margin:0;text-align:left;padding:0}
+.typeset .feedback .lesson,.typeset .feedback .motion{margin:18px 0 0;padding:12px 0 0;border-radius:0;border-top:1px solid #e5eaf0;scroll-margin-top:66px}
+.typeset .feedback .lesson-heading button,.typeset .feedback .motion-art svg{border:0;background:none}
+.typeset .feedback .phases,.typeset .feedback .phases button,.typeset .feedback .motion-stops button:not(.motion-play){background:transparent;border:0;box-shadow:none;border-radius:0;padding:0}
+.typeset .feedback :is(.phases,.motion-stops) button[aria-pressed=true]{color:var(--blue);box-shadow:inset 0 -2px var(--blue)}
+.typeset .feedback .motion-stops button:not(.motion-play)[aria-pressed=true]{box-shadow:inset 0 -2px var(--blue)}
+.typeset .feedback .motion p{min-height:0}
+.typeset .table-scroll{border-radius:0;border-inline:0}
+.typeset .table-scroll :is(td,th){border-right:0}
+.typeset .plate{border:0;padding-inline:0}
+@media(max-width:760px){
+ body:has(.typeset) header{padding:0 8px;gap:0;height:50px;border-bottom:1px solid #e9edf3}
+ header:has(.top)>b,header:has(.top) #score,header .top #flag span,header .top #timer:disabled{display:none}
+ header:has(.top) :is(#menu,#timer,#book,#flag){border:0;background:transparent;border-radius:0}
+ header .top{flex:1;min-width:0;gap:4px}
+ header .top #num{font-size:16px;margin-left:4px;white-space:nowrap}
+ header .top #timer{color:#647288;font-size:13px;font-weight:500;padding:0 4px}
+ header .top #flag{font-size:21px;width:44px;padding:0;color:#526781}
+ header .top #flag.active{color:var(--blue)}
+ header .top:has(#timer:disabled) #flag{margin-left:auto}
+ header #book{font-size:13px}
+ main:has(article.typeset){padding:0 18px}
+ main:has(article.typeset):has(#notes[hidden]){min-height:calc(100dvh - 50px)}
+ main article.typeset{margin:0 0 16px}
+ .typeset .prompt{padding:18px 0}
+ .typeset .answers{padding:0}
+ .typeset .bookline{margin-bottom:14px;gap:8px}
+ .typeset .bookline span{display:none}
+ .typeset .bookline b,.typeset .bookline small{color:#627087;font-size:12px;font-weight:500}
+ .typeset .bookline small{text-align:left;flex:auto;margin:0}
+ .typeset .bookline small:before{content:'·';margin-right:8px}
+ .typeset .prompt h1{margin-top:0;line-height:1.65}
+ .typeset .prompt .reading+h1{margin-top:18px}
+ .typeset .prompt .reading{line-height:1.8}
+ .typeset .feedback .review-line,.typeset .feedback .solution-nav button{display:none}
+ .typeset .feedback .lesson:has(.phases) .bar button:nth-child(2){background:none;color:var(--blue);border:0}
+ main:has(.typeset) .actions{margin-inline:-18px;padding:6px 14px max(6px,env(safe-area-inset-bottom));box-shadow:none;gap:4px}
+ .actions :is(#skip,#prev,#again),.actions #jump:not([hidden]){border:0;background:none;color:#465975;min-width:44px;margin:0;padding:0 5px;font-size:13px}
+ .actions #prev:disabled{display:none}
+ .actions #jump:not([hidden]){color:var(--blue);font-size:12px}
+ .actions #go{margin-left:6px}
+ aside.open progress{display:none}
+ aside.open>input{border:0;border-radius:0;border-bottom:1px solid #dde4ed}
+ aside.open #list .unit button.active{box-shadow:none;border-radius:6px}
+ aside.open #list .unit button.start{border:0;text-align:left;padding-left:10px}
+ aside.open #list .unit button:not(.start){min-height:48px}
+}
+.typeset .feedback:is(.bad,.good) .solution-nav{background:none;border-radius:0}
+.worked-steps summary{color:#245082;line-height:1.5;padding:12px 0;border-top:1px solid var(--line)}
+.worked-steps .lesson-heading h3{visibility:hidden;height:0}
+@media(max-width:760px){
+ header .top{padding:0;border:0}
+ header:has(.top) #book{display:none}
+ .typeset .prompt .reading+h1{margin-top:12px}
+ .typeset .feedback .paper-tools button,.typeset .feedback>button{border:0;background:none;padding:0;color:#345d8a;box-shadow:none}
+ body aside.open{grid-template-rows:repeat(3,auto) minmax(0,1fr) auto}
+ aside.open:not(:has(input:focus)) .matching:not([hidden]){grid-row:5}
+ aside.open #list .unit button:not(.start){scroll-margin-top:56px}
+}

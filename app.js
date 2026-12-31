@@ -56,6 +56,16 @@ if(!demo){
  for(const name of ['全分野',...new Set(qs.map(i=>i.subject))])subjectFilter.add(new Option(name,name));
  subjectFilter.onchange=()=>list();
 }
+const narrow=matchMedia('(max-width:760px)');
+const topRow=$('.top');
+function layoutTop(){
+ const compact=narrow.matches&&q?.print;
+ if(compact&&topRow.parentElement!==$('header'))$('#book').before(topRow);
+ if(!compact&&topRow.parentElement!==$('main'))$('article').before(topRow);
+ if(!q)return;
+ $('#num').textContent=round?(round.indexOf(index)+1)+' / '+round.length:compact?'問 '+q.number:'問 '+(index+1)+' / '+qs.length;
+}
+narrow.addEventListener('change',layoutTop);
 const skip=el('button','後で');
 skip.id='skip';skip.hidden=true;skip.setAttribute('aria-label','この問題を後回しにする');
 $('#again').before(skip);
@@ -242,7 +252,7 @@ function list(){
    group.append(head);
    if(!demo){
     box.append(group);
-    const practice=el('button','この単元を解く（'+rows.length+'問）','start');
+    const practice=el('button','この単元を解く','start');
     practice.onclick=()=>{round=rows.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};
     group.append(practice);
    }
@@ -311,7 +321,8 @@ function clock(){
 setInterval(()=>{if(!paused&&!document.hidden&&!$('aside.open')&&(!$('dialog').open||$('.magnify'))){seconds++;clock()}},1000);
 $('#timer').onclick=()=>{if(!graded){paused=!paused;clock();paint();remember()}};
 function star(){
- $('#flag').textContent=state(q).flag?'★ 復習':'☆ 復習';
+ $('#flag').replaceChildren(state(q).flag?'★':'☆',el('span',' 復習'));
+ $('#flag').setAttribute('aria-label','復習マーク');
  const marked=!!state(q).flag;
  $('#flag').classList.toggle('active',marked);
  $('#flag').setAttribute('aria-pressed',String(marked));
@@ -390,7 +401,7 @@ function show(n,retry=false,reset=[]){
  graded=!retry&&!st.draft&&st.correct!=null&&(!round||round.done.has(n));
  selected=graded?st.choice:st.draft?.choice??null;
  paused=graded;seconds=graded?st.seconds:st.draft?.seconds??0;
- $('#num').textContent=round?(round.indexOf(n)+1)+' / '+round.length:'問 '+(n+1)+' / '+qs.length;
+ layoutTop();
  $('#prev').disabled=adjacent(-1)==null;
  $('#notes').open=false;
  $('textarea').value=st.note||'';
@@ -404,7 +415,7 @@ function show(n,retry=false,reset=[]){
  if(q.rect)sourcePhoto(a);
  if(q.image)a.append(Object.assign(el('img',''),{src:q.image,alt:q.alt||'問題の図'}));
  }
- const answers=el('section','','answers');
+ const answers=el('section','',q.multi?'answers multiple':'answers');
  if(q.rect){
   const prompt=el('div','','prompt');prompt.append(...a.children);
   a.append(prompt,answers);
@@ -484,8 +495,11 @@ function paint(){
    explain.onclick=()=>move(f);
    const motion=lesson.motion?motionPanel(lesson.motion):null;
    diagram.onclick=()=>move(motion||figure);
-   if(motion)f.append(motion);
-   f.append(figure);
+   if(motion){
+    const steps=el('details','','worked-steps');
+    steps.append(el('summary',lesson.title),figure);
+    f.append(motion,steps);
+   }else f.append(figure);
   }
   if(q.source)f.append(answerPhoto(q));
   if(q.print){
