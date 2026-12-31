@@ -13,6 +13,7 @@ function save(fields=[],navigation=false,reset=[]){
   const latest=JSON.parse(localStorage.getItem(key)||'{}');
   if(navigation){
    latest.last=db.last;
+   if(fields.includes('correct'))latest.recent=db.recent;
    if(db.practice)latest.practice=db.practice;else delete latest.practice;
   }
   for(const n of reset){
@@ -65,7 +66,39 @@ skip.after(jump);
 const resume=el('button','');
 resume.id='resume';resume.hidden=true;
 $('aside').append(resume);
+const recent=el('button','','recent');
+recent.hidden=true;
+resume.after(recent);
+recent.onclick=()=>{
+ const n=byId.get(db.recent);
+ if(n==null)return;
+ if(round&&!round.done?.has(n))round=null;
+ show(n);drawer(false);
+};
 let readingY=null,jumpFrame;
+const fontControl=$('#type-size');
+const sizes=['標準','大','特大'];
+let size=0;
+try{size=Math.max(0,sizes.indexOf(localStorage.getItem('spi:font')))}catch{}
+function setSize(){
+ document.documentElement.dataset.size=String(size);
+ fontControl.replaceChildren('文字',el('span',sizes[size]));
+ fontControl.setAttribute('aria-label','文字サイズ、現在は'+sizes[size]+'。次は'+sizes[(size+1)%3]);
+}
+setSize();
+fontControl.onclick=()=>{
+ const top=$('header').offsetHeight+8;
+ const anchor=[...document.querySelectorAll('.reading p,.prompt h1,.option,.feedback>p')].find(n=>n.getBoundingClientRect().bottom>top);
+ const y=anchor?.getBoundingClientRect().top;
+ const active=$('#list button.active');
+ const row=active?.getBoundingClientRect(),box=$('#list').getBoundingClientRect();
+ const inView=row&&row.bottom>box.top&&row.top<box.bottom;
+ size=(size+1)%sizes.length;
+ setSize();readingY=null;
+ if(inView)active.scrollIntoView({block:'nearest'});
+ if(anchor&&scrollY>0)window.scrollBy(0,anchor.getBoundingClientRect().top-y);
+ try{localStorage.setItem('spi:font',sizes[size])}catch{}
+};
 function updateJump(){
  jumpFrame=0;
  const answers=$('.typeset .answers');
@@ -94,12 +127,17 @@ jump.onclick=()=>{
  window.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 };
 function updateResume(){
+ const last=qs[byId.get(db.recent)];
+ recent.hidden=demo||!last||last===q||!!state(last).draft;
+ if(!recent.hidden)recent.replaceChildren('↩ 直前の解答',el('small','p.'+last.page+'・問'+last.number));
  const scope=round||qs.map((_,i)=>i);
  const at=scope.indexOf(index);
  const next=graded?[...scope.slice(at+1),...scope.slice(0,at)].find(i=>round?!round.done.has(i):result(qs[i])==null):index;
  resume.hidden=demo||next==null;
  if(resume.hidden)return;
- resume.textContent=(graded?'次の未回答へ':'続きへ')+'　p.'+qs[next].page+'・問'+qs[next].number;
+ const full=(graded?'次の未回答へ':'続きへ')+'　p.'+qs[next].page+'・問'+qs[next].number;
+ resume.textContent=recent.hidden?full:(graded?'次へ':'続きへ')+'　問'+qs[next].number;
+ resume.title=full;
  resume.onclick=()=>{if(next!==index)show(next);drawer(false)};
 }
 const unitKey=i=>i.subject+' / '+i.title;
@@ -122,7 +160,7 @@ function list(){
  box.replaceChildren();
  document.querySelectorAll('nav button').forEach((b,i)=>{
   b.classList.toggle('active',filter===i);
-  b.onclick=()=>{filter=i;list()};
+  b.onclick=()=>{filter=i;list();if(!filter&&!$('input').value)locate()};
  });
  const query=$('input').value.trim().toLowerCase();
  const pageMatch=query.normalize('NFKC').match(/^(?:p\.?\s*|ページ\s*)(\d+)$|^(\d+)\s*(?:頁|ページ)$/);
@@ -196,10 +234,30 @@ function list(){
  if(!demo&&filter===2){
   items.sort((a,b)=>Number(result(b)===false)-Number(result(a)===false));
   resume.hidden=!items.length;
-  resume.textContent='苦手を復習（'+items.length+'問）';
+  resume.textContent='苦手を復習（'+items.length+'問）';resume.title=resume.textContent;
   resume.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};
  }
  if(!demo&&items.length){const run=el('button','この範囲を解く（'+items.length+'問）','start');run.onclick=()=>{round=items.map(i=>qs.indexOf(i));show(round[0]);drawer(false)};box.prepend(run)}
+ if(!demo&&filter===2&&!query){
+  const missed=new Map();
+  for(const item of items){
+   if(result(item)!==false)continue;
+   const name=unitKey(item);
+   if(!missed.has(name))missed.set(name,[]);
+   missed.get(name).push(qs.indexOf(item));
+  }
+  if(missed.size){
+   const panel=el('div','','weak-units');
+   panel.append(el('h3','間違えた単元から解き直す'));
+   for(const batch of [...missed.values()].sort((a,b)=>b.length-a.length).slice(0,2)){
+    const b=el('button','');
+    b.append(el('span',qs[batch[0]].title),el('b',batch.length+'問 →'));
+    b.onclick=()=>{round=batch;show(batch[0],true,batch);drawer(false)};
+    panel.append(b);
+   }
+   box.prepend(panel);
+  }
+ }
  if(!items.length)box.append(el('p',!query&&filter===2?'間違えた問題と★を付けた問題がここに並びます。':'該当する問題はありません。'));
  if(!items.length){
   const emptyReview=filter===2&&!query&&!subjectFilter.selectedIndex;
@@ -296,6 +354,7 @@ function show(n,retry=false,reset=[]){
  $('#notes').open=false;
  $('textarea').value=st.note||'';
  const a=$('article');
+ fontControl.hidden=!q.print;
  a.classList.toggle('typeset',!!q.print);
  if(q.print)paperPrompt(a,q);
  else {
@@ -393,7 +452,7 @@ $('#go').onclick=e=>{
  if(paused&&!graded){paused=false;clock();paint();return}
  if(graded&&e.isTrusted&&performance.now()<advanceAfter)return;
  if(!graded){
-  delete state(q).draft;
+  delete state(q).draft;db.recent=q.id;
   Object.assign(state(q),{choice:selected,correct:selected===q.answer,seconds});
   advanceAfter=performance.now()+480;
   round?.done.add(index);

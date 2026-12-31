@@ -319,7 +319,11 @@ function paperText(item){
   item.multi?'該当するものをすべて選ぶ。':'',
   ...item.options.map((opt,i)=>letters[i]+'　'+opt)].filter(Boolean).join('\n');
 }
+let tableSizing;
 function paperTable(rows){
+ const frame=el('div','','table-frame');
+ const hint=el('div','','pan-note');
+ hint.setAttribute('aria-hidden','true');
  const scroller=el('div','','table-scroll');
  scroller.tabIndex=0;
  let table;
@@ -335,7 +339,19 @@ function paperTable(rows){
   });
   table.append(tr);
  }
- return scroller;
+ frame.append(hint,scroller);
+ function update(){
+  const room=scroller.scrollWidth-scroller.clientWidth;
+  const end=room-scroller.scrollLeft<=4;
+  hint.hidden=room<=4;
+  hint.textContent=end?'← 戻せます':'横に動かせます →';
+  frame.classList.toggle('pan-right',!end);
+ }
+ scroller.addEventListener('scroll',update,{passive:true});
+ tableSizing=new ResizeObserver(update);
+ tableSizing.observe(scroller);
+ for(const table of scroller.querySelectorAll('table'))tableSizing.observe(table);
+ return frame;
 }
 function paperFigure(item){
  const btn=el('button','','plate');
@@ -421,6 +437,7 @@ function paperTools(item,a){
  tools.append(source,copy,note);a.append(tools);
 }
 function paperPrompt(a,item){
+ tableSizing?.disconnect();
  const t=item.print;
  const crumb=el('div','','bookline');
  crumb.append(el('span','問 '+item.number),el('b','教科書 p.'+item.page),el('small',item.subject+'　›　'+item.title));

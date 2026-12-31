@@ -499,3 +499,35 @@ dialog:has(.large-plate){width:min(96vw,1000px)}
  .table-scroll :is(th,td){padding-inline:3px}
  .table-scroll tr:has(>:nth-child(5)) th:first-child{min-width:84px}
 }
+
+.index-head{display:flex;align-items:center;gap:8px;flex:none}
+.index-head #label{font-size:16px;line-height:1.4;flex:1}
+.index-head #close{position:static;min-height:44px;box-shadow:none}
+#type-size{width:48px;min-height:44px;padding:2px;font-size:12px;line-height:1.3;color:#005cbe;background:#fff;border:1px solid #c5dcf8}
+#type-size span{display:block;font-weight:750}
+#type-size[hidden],.recent,.pan-note{display:none}
+html[data-size="1"]{--extra:2px}
+html[data-size="2"]{--extra:4px}
+:root{--body-size:17px;--ask-size:18px;--choice-size:16px;--unit-size:14px}
+html:is([data-size="1"],[data-size="2"]) .typeset .prompt .reading{font-size:calc(var(--body-size) + var(--extra));line-height:1.75}
+html:is([data-size="1"],[data-size="2"]) .typeset .prompt h1{font-size:calc(var(--ask-size) + var(--extra));line-height:1.6}
+html:is([data-size="1"],[data-size="2"]) .typeset .pad.written .option{font-size:calc(var(--choice-size) + var(--extra));line-height:1.6}
+html:is([data-size="1"],[data-size="2"]) :is(.feedback>p,.lesson>p){font-size:calc(15px + var(--extra))}
+html:is([data-size="1"],[data-size="2"]) #list .unit button:not(.start) div{font-size:calc(var(--unit-size) + var(--extra))}
+.typeset .pad.written .option strong,.typeset .reading .given>b{flex:none;white-space:nowrap}
+#list .weak-units button:not(.start){display:flex;min-height:48px;gap:8px;padding:8px 12px;margin-bottom:5px;background:#e8f2ff;color:#005cbe}
+#list .weak-units button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#list .weak-units button b{flex:none;font-size:13px}
+@media(max-width:760px){
+ :root{--body-size:16px;--ask-size:17px;--unit-size:15px}
+ aside.open:not(:has(input:focus)) .recent:not([hidden]){display:block;grid-area:6/2;min-height:48px;line-height:1.35;font-size:12px;padding:4px;background:white;color:#005cbe;border:1px solid #c5dcf8}
+ .recent small{display:block}
+ aside.open:has(.recent:not([hidden])) #resume:not([hidden]){grid-area:6/1;font-size:13px;padding-inline:5px}
+ .table-frame{position:relative;min-width:0;margin:12px 0}
+ .typeset .prompt .table-frame .table-scroll{margin:0}
+ .pan-note:not([hidden]){display:block;text-align:right;font-size:12px;line-height:20px;margin-bottom:4px;color:#005cbe;font-weight:650}
+ .pan-right:after{content:'';position:absolute;right:0;bottom:0;top:24px;width:16px;background:linear-gradient(90deg,transparent,#1748802e);pointer-events:none}
+}
+@media(max-width:350px){:root{--choice-size:15px}.index-head #label{font-size:14px}}
+
+@media(min-width:761px) and (min-height:501px){html:is([data-size="1"],[data-size="2"]) .lesson-focus .lesson>p{font-size:calc(clamp(15px,2.4vw,19px) + var(--extra))}}
