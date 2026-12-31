@@ -474,3 +474,28 @@ dialog:has(.large-plate){width:min(96vw,1000px)}
 }
 .lesson-focus .lesson .bar .pace{height:48px}
 #list>.clear{justify-content:center;background:#e8f2ff;color:#005cbe;min-height:48px}
+
+/* Let labels break at phrase boundaries and preserve tap targets. */
+@media(max-width:760px){
+ .typeset .reading p.given{line-height:1.7;margin-bottom:10px}
+ .typeset .reading .given+p:not(.given){margin-top:16px}
+ .lesson-heading h3{text-wrap:balance;line-break:strict}
+ .typeset .prompt h1,.pad.written .option span,.typeset .reading .given>span,.lesson>p{line-break:strict;text-wrap:pretty;word-break:auto-phrase;overflow-wrap:anywhere}
+ .lesson:has(.phases) .lesson-heading small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .lesson .lesson-heading h3{font-size:16px;line-height:1.4}
+ .lesson .phases button{font-size:14px}
+ .table-scroll :is(th,td){padding-inline:6px;line-break:strict}
+ .table-scroll th:first-child{min-width:64px;word-break:keep-all;overflow-wrap:anywhere}
+ .table-scroll tr:has(>:nth-child(5)) th:first-child{min-width:98px}
+}
+@media(max-width:350px){
+ .pad.written .option{font-size:15px;line-height:1.55;padding:10px;gap:8px}
+ .pad.written .option strong{width:26px;min-width:26px}
+}
+.lesson-focus .lesson .magnify-lesson{grid-area:phases;justify-self:end;min-height:44px;padding:0 12px;margin:0;font-size:14px;color:#075ec4;background:#edf4ff}
+.lesson-focus .lesson .drawing.zoomed{overflow:auto;touch-action:auto;overscroll-behavior:contain}
+.lesson-focus .lesson .drawing.zoomed svg{width:170%;height:auto;max-width:none}
+@media(max-width:350px){
+ .table-scroll :is(th,td){padding-inline:3px}
+ .table-scroll tr:has(>:nth-child(5)) th:first-child{min-width:84px}
+}

@@ -72,14 +72,14 @@ function findLesson(item){
  return data[item.number]||data[item.number.split('-')[0]];
 }
 // Layout is measured in SVG units. Lesson labels are text nodes, never markup.
-function diagramFrame(type,rows){
+function diagramFrame(type,rows,height=202){
  const node=(tag,attrs={},parent=root)=>{
   const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
   parent.append(n);return n;
  };
  const root=document.createElementNS('http://www.w3.org/2000/svg','svg');
- root.setAttribute('viewBox','0 0 360 202');
+ root.setAttribute('viewBox','0 '+((202-height)/2)+' 360 '+height);
  root.setAttribute('role','img');
  root.setAttribute('aria-label',rows.flat().join('、').replaceAll('*',''));
  root.classList.add('worked-figure');
@@ -90,22 +90,25 @@ function diagramFrame(type,rows){
  function box(x,y,w,h,fill,stroke='none',rx=9){
   return node('rect',{x,y,width:w,height:h,rx,fill,stroke,'stroke-width':1.4});
  }
- function label(x,y,value,w,size=19,color=ink,limit=2){
+ ctx.font='650 20px system-ui, sans-serif';
+ const measure=s=>ctx.measureText(s).width/20;
+ function label(x,y,value,w,size=19,color=ink,limit=2,maxHeight=Infinity){
   const text=clean(value);
   if(!text)return;
-  ctx.font='650 20px system-ui, sans-serif';
-  const measure=s=>ctx.measureText(s).width/20;
   const lines=[text];
   if(limit>1&&measure(text)*15>w&&text.length>2){
    const chars=Array.from(text);
    let split=1,best=Infinity;
    for(let j=1;j<chars.length;j++){
-    const cost=Math.max(measure(chars.slice(0,j).join('')),measure(chars.slice(j).join('')));
+    const left=chars.slice(0,j).join(''),right=chars.slice(j).join('');
+    const penalty=/^[、。，．％%）)]/.test(right)||/[（(]$/.test(left)?10:
+     /[0-9.]$/.test(left)&&/^[0-9.]/.test(right)?5:/[、，]$/.test(left)?-1:0;
+    const cost=Math.max(measure(left),measure(right))+penalty;
     if(cost<best){best=cost;split=j}
    }
    lines.splice(0,1,chars.slice(0,split).join(''),chars.slice(split).join(''));
   }
-  const fs=Math.min(size,...lines.map(l=>w/measure(l)));
+  const fs=Math.min(size,lines.length>1?maxHeight*.40:Infinity,...lines.map(l=>w/measure(l)));
   lines.forEach((l,i)=>{
    const t=node('text',{x,y:y+fs*(.35+(i-(lines.length-1)/2)*1.12),'font-size':fs,'font-weight':650,'text-anchor':'middle',fill:color});
    t.textContent=l;
@@ -115,7 +118,7 @@ function diagramFrame(type,rows){
   const hot=marked(value);
   const r=box(x,y,w,h,hot?blue:header?pale:'#fff',hot?blue:line,Math.min(9,h/5));
   if(hot)r.classList.add('focus-tile');
-  label(x+w/2,y+h/2,value,w-8,Math.min(21,h*.52),hot?'white':header?'#30537e':ink);
+  label(x+w/2,y+h/2,value,w-8,Math.min(type==='grid'?19:21,h*.55),hot?'white':header?'#30537e':ink,2,h);
  }
  function arrow(x,y,to,ty){
   const mid=(x+to)/2;
@@ -123,20 +126,25 @@ function diagramFrame(type,rows){
   node('path',{d:'M'+(to-7)+' '+(ty-5)+' l7 5 -7 5Z',fill:'#6e8fb9'});
  }
  if(type==='grid'||type==='flow'){
-  const grid=type==='grid',dy=Math.min(grid?60:65,196/rows.length);
+  const grid=type==='grid';
   const cols=rows[0].length;
   const weights=Array.from({length:cols},(_,j)=>Math.max(2,...rows.map(r=>Math.min(10,Array.from(clean(r[j]??'')).length))));
   const total=weights.reduce((a,b)=>a+b,0);
+  const width=(row,j)=>(352-(grid?4:21)*(row.length-1))*(grid ? .62/cols+.38*weights[j]/total:1/row.length);
+  const heights=rows.map((row,i)=>!grid?65:row.some((v,j)=>measure(clean(v))*15>width(row,j)-8)?64:i?48:42);
+  const required=heights.reduce((a,b)=>a+b,0),scale=Math.min(1,(height-6)/required);
+  let y=101-required*scale/2+2;
   rows.forEach((row,i)=>{
-   const y=101+(i-rows.length/2)*dy+2,gap=grid?4:21,space=352-gap*(row.length-1);
+   const dy=heights[i]*scale,gap=grid?4:21;
    let x=4;
    row.forEach((value,j)=>{
-    const w=space*(grid ? .62/cols+.38*weights[j]/total : 1/row.length);
+    const w=width(row,j);
     tile(x,y,w,dy-4,value,grid&&i===0&&rows.length>1);
     x+=w;
     if(!grid&&j<row.length-1)arrow(x+3,y+(dy-4)/2,x+gap-3,y+(dy-4)/2);
     x+=gap;
    });
+   y+=dy;
   });
  }else if(type==='bars'){
   const max=Math.max(...rows.map(r=>r[1]))||1;
@@ -186,9 +194,10 @@ function lessonPanel(data){
   if(!start||e.touches.length)return;
   const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
   start=null;
-  if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy))(dx<0?next:prev).click();
+  if(!art.classList.contains('zoomed')&&Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy))(dx<0?next:prev).click();
  },{passive:true});
  const phases=el('div','','phases');
+ const height=Math.max(202,...data.steps.map(([,type,rows])=>type==='grid'?Math.min(248,rows.length*48+8):0));
  if(data.visual){
   for(const [j,name] of ['条件','考え方','結論'].entries()){
    const tab=el('button',(j+1)+'  '+name);
@@ -235,6 +244,15 @@ function lessonPanel(data){
   const dialog=el('dialog','','lesson-focus');
   dialog.setAttribute('aria-label',data.title);
   const close=el('button','閉じる','focus-close');
+  const magnify=el('button','文字を大きく','magnify-lesson');
+  magnify.setAttribute('aria-pressed','false');
+  magnify.onclick=()=>{
+   const zoomed=art.classList.toggle('zoomed');
+   magnify.textContent=zoomed?'全体を見る':'文字を大きく';
+   magnify.setAttribute('aria-pressed',String(zoomed));
+   art.scrollTo(0,0);
+  };
+  if(!data.visual)panel.insertBefore(magnify,art);
   const spacer=el('div','');
   spacer.style.height=panel.getBoundingClientRect().height+'px';
   panel.before(spacer);
@@ -243,7 +261,7 @@ function lessonPanel(data){
   dialog.append(panel);document.body.append(dialog);
   close.onclick=()=>dialog.close();
   dialog.onclose=()=>{
-   stop();close.remove();spacer.replaceWith(panel);dialog.remove();
+   stop();close.remove();magnify.remove();art.classList.remove("zoomed");spacer.replaceWith(panel);dialog.remove();
    window.scrollTo(0,position);
    expand.focus({preventScroll:true});
   };
@@ -257,10 +275,10 @@ function lessonPanel(data){
  const draw=()=>{
   const [caption,svg,values]=data.steps[i];
   if(data.visual){
-   art.replaceChildren(diagramFrame(svg,values));
+   art.replaceChildren(diagramFrame(svg,values,height));
    [...phases.children].forEach((tab,j)=>tab.setAttribute('aria-pressed',i===j));
   }else art.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -2 368 224">'+svg+'</svg>';
-  text.textContent=caption;text.scrollTop=0;count.textContent=(i+1)+' / '+data.steps.length;
+  art.scrollTo(0,0);text.textContent=caption;text.scrollTop=0;count.textContent=(i+1)+' / '+data.steps.length;
   prev.disabled=!i;next.disabled=i===data.steps.length-1;
   if(!timer||next.disabled)stop();
  };
