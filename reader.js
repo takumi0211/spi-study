@@ -452,14 +452,37 @@ function paperPrompt(a,item){
  a.replaceChildren(crumb);
  if(t.body){
   const body=el('div','','reading');
+  const canMark=t.body.length>=120||t.body.split('\n').filter(line=>/^[Ⅰ-ⅩアイウエオカキクケコP-Z]+[.．：:　\s]/u.test(line)).length>=3;
   for(const line of t.body.split('\n')){
    const p=el('p','');
    const match=line.match(/^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+|[アイウエオカキクケコ]|[P-Z])(?:[.．：:　]|\s+)(.+)$/u);
    if(match){
     p.className='given';p.append(el('b',match[1]));
     const rest=el('span','');richText(rest,match[2]);p.append(rest);
+    if(canMark)p.classList.add('markable');
+   }else if(canMark){
+    const segments=line.match(/(?:【[^】]*】|[^。【]|【(?![^】]*】))+。?|。/gu)||[];
+    for(const sentence of segments){
+     const span=el('span','','markable');
+     richText(span,sentence);p.append(span);
+    }
    }else richText(p,line);
    body.append(p);
+  }
+  if(item.title.includes('並べ替え')&&body.querySelectorAll('.given').length>=3)body.classList.add('ordering');
+  if(canMark){
+   let hinted=false;
+   try{hinted=!!localStorage.getItem('spi:marker')}catch{}
+   if(!hinted)body.dataset.hint='文をタップで目印';
+   body.addEventListener('click',event=>{
+    const mark=event.target.closest('.markable');
+    if(!mark||!window.getSelection().isCollapsed)return;
+    const old=body.querySelector('.marked');
+    old?.classList.remove('marked');
+    if(old!==mark)mark.classList.add('marked');
+    try{localStorage.setItem('spi:marker','1')}catch{}
+    if(!graded)remember();
+   });
   }
   a.append(body);
  }
