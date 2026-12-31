@@ -144,13 +144,32 @@ function paperFigure(item){
  const pic=el('img','');pic.alt='問'+item.number+'の図';
  pic.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(item.print.svg);
  btn.append(pic,el('span','拡大 ↗'));
- btn.onclick=()=>{
+ btn.onclick=event=>{
   const s=modal('問'+item.number+'　図','');
   const frame=el('div','','large-plate');
   const zoom=el('button','さらに拡大');
   const copy=pic.cloneNode();
   zoom.onclick=copy.onclick=()=>{zoom.textContent=frame.classList.toggle('wide')?'全体を表示':'さらに拡大'};
   frame.append(copy);s.append(zoom,frame);
+  if(matchMedia('(max-width:760px)').matches){
+   const rect=pic.getBoundingClientRect();
+   const fraction=(value,origin,size)=>event.detail?Math.min(1,Math.max(0,(value-origin)/size)):.5;
+   const x=event.target===pic?fraction(event.clientX,rect.left,rect.width):.5;
+   const y=event.target===pic?fraction(event.clientY,rect.top,rect.height):.5;
+   const scale=(wide,cx=.5,cy=.5)=>{
+    frame.classList.toggle('wide',wide);
+    zoom.textContent=wide?'全体を見る':'拡大する';
+    frame.scrollLeft=wide?frame.scrollWidth*cx-frame.clientWidth/2:0;
+    frame.scrollTop=wide?frame.scrollHeight*cy-frame.clientHeight/2:0;
+   };
+   zoom.onclick=()=>scale(!frame.classList.contains('wide'));
+   copy.onclick=e=>{
+    const r=copy.getBoundingClientRect();
+    scale(!frame.classList.contains('wide'),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+   };
+   scale(true,x,y);
+   copy.decode().then(()=>{if(frame.isConnected&&frame.classList.contains('wide'))scale(true,x,y)}).catch(()=>{});
+  }
  };
  return btn;
 }

@@ -59,12 +59,54 @@ if(!demo){
 const skip=el('button','後で');
 skip.id='skip';skip.hidden=true;skip.setAttribute('aria-label','この問題を後回しにする');
 $('#again').before(skip);
+const jump=el('button','選択肢 ↓');
+jump.id='jump';jump.hidden=true;
+skip.after(jump);
+const resume=el('button','');
+resume.id='resume';resume.hidden=true;
+$('aside').append(resume);
+let readingY=null,jumpFrame;
+function updateJump(){
+ jumpFrame=0;
+ const answers=$('.typeset .answers');
+ if(!answers||graded||paused||innerWidth>760){jump.hidden=true;return}
+ const top=$('header').getBoundingClientRect().bottom+8;
+ const bottom=innerHeight-$('.actions').offsetHeight;
+ jump.hidden=$('article').offsetHeight<=bottom-top;
+ if(jump.hidden)return;
+ const up=answers.getBoundingClientRect().top<=(top+bottom)/2||scrollY+innerHeight>=document.documentElement.scrollHeight-2;
+ jump.dataset.up=String(up);
+ const label=up?'本文\n↑':'選択肢\n↓';
+ if(jump.textContent!==label)jump.textContent=label;
+}
+function scheduleJump(){
+ if(!jumpFrame)jumpFrame=requestAnimationFrame(updateJump);
+}
+window.addEventListener('scroll',scheduleJump,{passive:true});
+window.addEventListener('resize',scheduleJump);
+new ResizeObserver(scheduleJump).observe($('article'));
+jump.onclick=()=>{
+ const up=jump.dataset.up==='true';
+ if(!up)readingY=scrollY;
+ const top=up?(readingY??0):scrollY+$('.answers').getBoundingClientRect().top-$('header').getBoundingClientRect().bottom-8;
+ window.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+};
+function updateResume(){
+ const scope=round||qs.map((_,i)=>i);
+ const at=scope.indexOf(index);
+ const next=graded?[...scope.slice(at+1),...scope.slice(0,at)].find(i=>round?!round.done.has(i):result(qs[i])==null):index;
+ resume.hidden=demo||next==null;
+ if(resume.hidden)return;
+ resume.textContent=(graded?'次の未回答へ':'続きへ')+'　p.'+qs[next].page+'・問'+qs[next].number;
+ resume.onclick=()=>{if(next!==index)show(next);drawer(false)};
+}
 const unitKey=i=>i.subject+' / '+i.title;
 const opened=new Set([unitKey(qs[index])]);
 const matched=new Set();
 let toggleEvents;
 let lastSearch='';
 function list(){
+ updateResume();
  const done=qs.filter(i=>result(i)!=null).length;
  const correct=qs.filter(result).length;
  $('#score').textContent='回答 '+done+' / '+qs.length;
@@ -160,13 +202,25 @@ function clock(){
  $('#timer').textContent=(paused?'▶ ':'Ⅱ ')+time(seconds)+' / '+time(q.seconds||90);
 }
 setInterval(()=>{if(!paused&&!document.hidden&&!$('aside.open')&&(!$('dialog').open||$('.magnify'))){seconds++;clock()}},1000);
-$('#timer').onclick=()=>{if(!graded){paused=!paused;clock()}};
+$('#timer').onclick=()=>{if(!graded){paused=!paused;clock();paint();remember()}};
 function star(){
  $('#flag').textContent=state(q).flag?'★ 復習':'☆ 復習';
- $('#flag').classList.toggle('active',!!state(q).flag);
+ const marked=!!state(q).flag;
+ $('#flag').classList.toggle('active',marked);
+ $('#flag').setAttribute('aria-pressed',String(marked));
+ const pin=$('.review-line button');
+ if(pin){
+  pin.textContent=marked?'★ 復習に追加済み':'☆ 復習に残す';
+  pin.setAttribute('aria-pressed',String(marked));
+ }
 }
 $('#flag').onclick=()=>{state(q).flag=!state(q).flag;save(['flag']);star();list()};
-function adjacent(step){return round?round[round.indexOf(index)+step]:qs[index+step]?index+step:undefined}
+function adjacent(step){
+ if(!round)return qs[index+step]?index+step:undefined;
+ const at=round.indexOf(index);
+ if(step===1&&round.revisit)return round.slice(at+1).find(n=>!round.done.has(n));
+ return round[at+step];
+}
 function attach(img,path){
  if(window.bookImage)window.bookImage(img,path);else img.src=path;
 }
@@ -209,11 +263,15 @@ function remember(){
  save(['draft']);
 }
 window.addEventListener('pagehide',remember);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()});
+let hiddenAt;
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){hiddenAt=Date.now();remember()}
+ else if(!graded&&hiddenAt&&Date.now()-hiddenAt>=30000){paused=true;clock();paint()}
+});
 function show(n,retry=false,reset=[]){
  remember();
  for(const pos of reset)delete state(qs[pos]).draft;
- index=n;advanceAfter=0;
+ const opening=!q;readingY=null;index=n;advanceAfter=0;
  if(retry)round?.done?.delete(n);
  q=qs[n];opened.add(unitKey(q));matched.add(unitKey(q));db.last=q.id;
  history.replaceState(null,'','#'+q.id);
@@ -222,7 +280,7 @@ function show(n,retry=false,reset=[]){
  saveRound(retry?['draft']:[],reset);
  graded=!retry&&!st.draft&&st.correct!=null&&(!round||round.done.has(n));
  selected=graded?st.choice:st.draft?.choice??null;
- paused=graded;seconds=graded?st.seconds:st.draft?.seconds??0;
+ paused=graded||(opening&&!!st.draft);seconds=graded?st.seconds:st.draft?.seconds??0;
  $('#num').textContent=round?(round.indexOf(n)+1)+' / '+round.length:'問 '+(n+1)+' / '+qs.length;
  $('#prev').disabled=adjacent(-1)==null;
  $('#notes').open=false;
@@ -248,6 +306,7 @@ function show(n,retry=false,reset=[]){
   const b=el('button','','option');
   const optionText=el('span','');richText(optionText,opt);b.append(el('strong',letters[i]),optionText);
   b.onclick=()=>{
+   if(paused){paused=false;clock()}
    if(q.multi){
     const set=new Set(selected||'');
     if(set.has(letters[i]))set.delete(letters[i]);else set.add(letters[i]);
@@ -271,9 +330,17 @@ function paint(){
   b.setAttribute('aria-pressed',String(!!chosen));
   b.className='option '+(graded&&(q.multi?q.answer.includes(letters[i]):i===q.answer)?'good':chosen?(graded?'bad':'active'):'');
  });
- $('#go').disabled=selected==null;
+ const picked=selected==null?'':q.multi?selected:letters[selected];
+ const compact=picked.length>3?picked.length+'つ':[...picked].join('・');
+ const waiting=paused&&!graded;
+ $('#go').disabled=!waiting&&!picked;
+ $('#go').classList.toggle('waiting',waiting);
+ $('#go').removeAttribute('aria-label');
+ if(!graded&&!waiting&&picked)$('#go').setAttribute('aria-label',[...picked].join('、')+'を採点');
+ if(graded||waiting)jump.hidden=true;
+ scheduleJump();
  if(q.multi&&$('.answers>small'))$('.answers>small').textContent='選択肢　·　'+(selected?selected.length+'つ選択'+(graded?'':'中'):'すべて選択');
- $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):selected==null?'答えを選択':'採点する';
+ $('#go').textContent=graded?(adjacent(1)==null?'結果を見る':'次の問題 →'):waiting?'▶ 再開 '+time(seconds):picked?compact+'を採点':'答えを選択';
  $('#again').hidden=!graded;
  $('#skip').hidden=graded||(!round&&adjacent(1)==null);
  $('#timer').disabled=graded;
@@ -282,6 +349,13 @@ function paint(){
  if(graded){
   f.className='feedback '+(selected===q.answer?'good':'bad');
   f.replaceChildren(el('b',(selected===q.answer?'正解':'不正解')+'　答え '+(q.multi?q.answer:letters[q.answer])+'　'+time(seconds)),el('p',q.why),el('small',demo?'':q.verified?'別冊と正解照合済み':'AIによる解答・解説'));
+  if(selected!==q.answer){
+   const row=el('div','','review-line');
+   const pin=el('button','');
+   pin.onclick=()=>$('#flag').click();
+   row.append(el('span','あなたの答え '+picked),pin);
+   f.firstChild.after(row);star();
+  }
   const lesson=findLesson(q);
   if(lesson)f.append(lessonPanel(lesson));
   if(q.source)f.append(answerPhoto(q));
@@ -291,6 +365,7 @@ function modal(title,desc){
  const s=$('dialog section');s.replaceChildren(el('h2',title),el('p',desc));$('dialog').showModal();return s;
 }
 $('#go').onclick=e=>{
+ if(paused&&!graded){paused=false;clock();paint();return}
  if(graded&&e.isTrusted&&performance.now()<advanceAfter)return;
  if(!graded){
   delete state(q).draft;
@@ -305,12 +380,7 @@ $('#go').onclick=e=>{
 $('#skip').onclick=()=>{if(!graded)advance()};
 function advance(){
  const next=adjacent(1);
- if(next!=null){
-  if(round&&round.revisit){
-   const later=round.slice(round.indexOf(index)+1).find(n=>!round.done.has(n));
-   if(later!=null)return show(later);
-  }else return show(next);
- }
+ if(next!=null)return show(next);
  const pending=round?.filter(n=>!round.done.has(n))||[];
  const summary=round?'今回の正解 '+[...round.done].filter(n=>result(qs[n])).length+' / '+round.length+' 問　未回答 '+pending.length+' 問':$('#score').textContent;
  const s=modal(demo?'自作例題の結果':'演習結果',summary);
